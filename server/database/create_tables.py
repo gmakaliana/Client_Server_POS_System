@@ -44,26 +44,41 @@ def create_users_table():
 
         CREATE TABLE IF NOT EXISTS users (
 
-            user_id SERIAL PRIMARY KEY,
+        user_id SERIAL PRIMARY KEY,
 
-            username VARCHAR(100)
-            UNIQUE NOT NULL,
+        username VARCHAR(100)
+        UNIQUE NOT NULL,
 
-            password_hash TEXT NOT NULL,
+        password_hash TEXT
+        NOT NULL,
 
-            role VARCHAR(50)
-            NOT NULL,
+        role VARCHAR(50)
+        NOT NULL,
 
-            must_change_password BOOLEAN
-            DEFAULT TRUE,
+        first_name VARCHAR(100)
+        NOT NULL,
 
-            is_active BOOLEAN
-            DEFAULT TRUE,
+        last_name VARCHAR(100)
+        NOT NULL,
 
-            created_at TIMESTAMP
-            DEFAULT CURRENT_TIMESTAMP
+        phone VARCHAR(30),
 
-        )
+        email VARCHAR(150),
+
+        must_change_password BOOLEAN
+        DEFAULT TRUE,
+
+        is_active BOOLEAN
+        DEFAULT TRUE,
+
+        created_at TIMESTAMP
+        DEFAULT CURRENT_TIMESTAMP,
+
+        last_login TIMESTAMP,
+
+        last_password_change TIMESTAMP
+
+    )
 
         """
     )
@@ -93,39 +108,52 @@ def create_system_admin():
     if not existing_user:
 
         execute_query(
-            """
+        """
 
-            INSERT INTO users
-
-            (
-                username,
-                password_hash,
-                role,
-                must_change_password,
-                is_active
-            )
-
-            VALUES
-            (%s,%s,%s,%s,%s)
-
-            """,
-
-            (
-
-                "systemadmin",
-
-                hash_password(
-                    "SystemAdmin@123"
-                ),
-
-                "System Admin",
-
-                True,
-
-                True
-
-            )
+        INSERT INTO users
+        (
+            username,
+            password_hash,
+            role,
+            first_name,
+            last_name,
+            phone,
+            email,
+            must_change_password,
+            is_active,
+            last_password_change
         )
+
+        VALUES
+        (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+
+        """,
+
+        (
+
+            "systemadmin",
+
+            hash_password("SystemAdmin@123"),
+
+            "System Admin",
+
+            "System",
+
+            "Administrator",
+
+            "+266 53239121",
+
+            "makalianamphogeorge@gmail.com",
+
+            True,
+
+            True,
+
+            datetime.now()
+
+        )
+
+    )
 
 
 
