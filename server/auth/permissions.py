@@ -547,9 +547,43 @@ def can_manage_inventory(user):
 
 
 
-def can_manage_expenses(user):
+# ==========================================================
+# EXPENSE MANAGEMENT
+# ==========================================================
 
-    return not is_cashier(user)
+def can_manage_expenses(user):
+    """
+    Check if user can manage expenses.
+
+    Permissions:
+
+        System Admin:
+            Full access
+
+        Default Admin:
+            Full access
+
+        Admin:
+            Manage expenses
+
+        Cashier:
+            No access
+    """
+
+
+    return (
+
+        is_system_admin(user)
+
+        or
+
+        is_default_admin(user)
+
+        or
+
+        is_admin(user)
+
+    )
 
 
 

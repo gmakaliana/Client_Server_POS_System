@@ -200,19 +200,29 @@ def create_products_table():
 
             product_id SERIAL PRIMARY KEY,
 
+
             product_name VARCHAR(150)
             NOT NULL,
+
 
             barcode VARCHAR(100)
             UNIQUE,
 
+
             cost_price NUMERIC(10,2)
             NOT NULL,
+
 
             selling_price NUMERIC(10,2)
             NOT NULL,
 
+
+            quantity_in_stock INTEGER
+            DEFAULT 0,
+
+
             supplier_id INTEGER,
+
 
             created_at TIMESTAMP
             DEFAULT CURRENT_TIMESTAMP,
@@ -226,7 +236,6 @@ def create_products_table():
 
         """
     )
-
 
 
 # ==========================================================
