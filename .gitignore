@@ -1,0 +1,37 @@
+# Virtual Environment
+venv/
+.env/
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/
+
+# Environment Variables
+.env
+
+# Logs
+*.log
+
+# Database backup files
+*.backup
+*.sql
+
+# PostgreSQL temporary files
+*.pid
+
+# Build files
+build/
+dist/
+
+# PyInstaller
+*.spec
+
+# Installer builds
+installer/output/
+
+# Operating system
+Thumbs.db
+.DS_Store
