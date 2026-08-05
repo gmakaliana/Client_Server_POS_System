@@ -26,16 +26,11 @@ import threading
 
 
 # ==========================================================
-# WebSocket Configuration
+# Import Client Configuration
 # ==========================================================
 
-SERVER_HOST = "127.0.0.1"
-
-SERVER_PORT = 8000
-
-
-WEBSOCKET_URL = (
-    f"ws://{SERVER_HOST}:{SERVER_PORT}/ws"
+from client.config import (
+    get_websocket_url
 )
 
 
@@ -54,10 +49,24 @@ CONNECTED = False
 
 
 
+connection_lock = threading.Lock()
+
+
+
 
 
 # ==========================================================
-# Update Server Address
+# Current WebSocket URL
+# ==========================================================
+
+WEBSOCKET_URL = get_websocket_url()
+
+
+
+
+
+# ==========================================================
+# Update WebSocket Server Address
 # ==========================================================
 
 def set_websocket_address(
@@ -68,15 +77,48 @@ def set_websocket_address(
     Update WebSocket server address.
 
     Used for:
-        Multi-terminal installation.
+
+        - Multi-terminal installation.
+        - Manual server IP configuration.
+
+    Example:
+
+        set_websocket_address(
+            "192.168.1.10",
+            8000
+        )
+
     """
+
 
     global WEBSOCKET_URL
 
 
     WEBSOCKET_URL = (
+
         f"ws://{host}:{port}/ws"
+
     )
+
+
+
+
+
+# ==========================================================
+# Get WebSocket URL
+# ==========================================================
+
+def get_current_websocket_url():
+
+    """
+    Return current WebSocket address.
+
+    Returns:
+        str
+    """
+
+
+    return WEBSOCKET_URL
 
 
 
@@ -90,62 +132,89 @@ def connect_websocket(
         on_message=None
 ):
     """
-    Connect to GeoMaka POS WebSocket server.
+    Connect to GeoMaka POS WebSocket Server.
 
     Args:
+
         on_message:
-            Function called when a message
-            arrives from server.
+            Callback function for
+            incoming server events.
+
 
     Returns:
-        bool
+
+        bool:
+            Connection started successfully.
+
     """
+
 
     global ws
     global CONNECTED
 
 
 
-    try:
+    with connection_lock:
 
 
-        ws = websocket.WebSocketApp(
+        if CONNECTED:
 
-            WEBSOCKET_URL,
-
-            on_message=on_message,
-
-            on_open=on_open,
-
-            on_close=on_close,
-
-            on_error=on_error
-
-        )
+            return True
 
 
 
-        thread = threading.Thread(
-
-            target=ws.run_forever,
-
-            daemon=True
-
-        )
+        try:
 
 
-        thread.start()
+            ws = websocket.WebSocketApp(
+
+                WEBSOCKET_URL,
+
+                on_message=(
+
+                    on_message
+                    if on_message
+                    else default_message_handler
+
+                ),
+
+                on_open=on_open,
+
+                on_close=on_close,
+
+                on_error=on_error
+
+            )
 
 
 
-        return True
+            thread = threading.Thread(
+
+                target=ws.run_forever,
+
+                daemon=True
+
+            )
+
+
+            thread.start()
 
 
 
-    except Exception:
+            return True
 
 
-        return False
+
+        except Exception as error:
+
+
+            print(
+                "WebSocket connection failed:",
+                error
+            )
+
+
+            return False
 
 
 
@@ -163,27 +232,32 @@ def on_open(ws):
     CONNECTED = True
 
 
+    print(
+        "WebSocket connected."
+    )
+
+
 
 
 
 # ==========================================================
-# WebSocket Message Event
+# Receive Message
 # ==========================================================
 
-def on_message(
+def default_message_handler(
         ws,
         message
 ):
 
     """
-    Receive messages from server.
+    Default incoming message handler.
 
-    Default behavior:
-        Print received event.
+    Later connects to:
 
-    Later this will connect to:
         shared/events.py
+
     """
+
 
     try:
 
@@ -199,7 +273,8 @@ def on_message(
         )
 
 
-    except:
+
+    except Exception:
 
 
         print(
@@ -219,6 +294,7 @@ def on_error(
         ws,
         error
 ):
+
 
     print(
         "WebSocket Error:",
@@ -246,24 +322,37 @@ def on_close(
 
 
 
+    print(
+        "WebSocket disconnected."
+    )
+
+
+
 
 
 # ==========================================================
-# Send WebSocket Message
+# Send Message
 # ==========================================================
 
 def send_message(data):
     """
-    Send real-time message.
+    Send data to server.
 
     Args:
-        data (dict)
+
+        data:
+            Dictionary message.
+
 
     Returns:
+
         bool
+
     """
 
+
     global ws
+
 
 
     if not ws or not CONNECTED:
@@ -288,7 +377,13 @@ def send_message(data):
 
 
 
-    except:
+    except Exception as error:
+
+
+        print(
+            "WebSocket send failed:",
+            error
+        )
 
 
         return False
@@ -302,19 +397,30 @@ def send_message(data):
 # ==========================================================
 
 def disconnect_websocket():
+
     """
     Close WebSocket connection.
     """
+
 
     global ws
     global CONNECTED
 
 
 
-    if ws:
+    try:
 
 
-        ws.close()
+        if ws:
+
+            ws.close()
+
+
+
+    except Exception:
+
+
+        pass
 
 
 
@@ -329,5 +435,15 @@ def disconnect_websocket():
 # ==========================================================
 
 def is_websocket_connected():
+
+    """
+    Check WebSocket status.
+
+    Returns:
+
+        bool
+
+    """
+
 
     return CONNECTED

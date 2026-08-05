@@ -5,14 +5,14 @@ File:
     client/network/api_client.py
 
 Purpose:
-    Provide communication between
+    Provide HTTP communication between
     GeoMaka POS Client and Server.
 
 Responsibilities:
-    - Send requests to server.
+    - Send API requests to server.
     - Receive server responses.
     - Handle connection failures.
-    - Manage server URL.
+    - Manage server address dynamically.
 
 Company:
     GeoMaka Technologies
@@ -24,17 +24,30 @@ import requests
 
 
 # ==========================================================
-# Server Configuration
+# Import Client Configuration
 # ==========================================================
 
-SERVER_HOST = "127.0.0.1"
+from client.config import (
 
-SERVER_PORT = 8000
+    get_api_url,
 
+    SERVER_PORT,
 
-BASE_URL = (
-    f"http://{SERVER_HOST}:{SERVER_PORT}"
+    REQUEST_TIMEOUT,
+
+    CONNECTION_TIMEOUT
+
 )
+
+
+
+
+
+# ==========================================================
+# Current Server URL
+# ==========================================================
+
+BASE_URL = get_api_url()
 
 
 
@@ -46,16 +59,18 @@ BASE_URL = (
 
 def set_server_address(
         host,
-        port=8000
+        port=SERVER_PORT
 ):
     """
     Update server connection details.
 
     Used for:
+
         - Multi-terminal installation.
         - Manual server IP entry.
 
     Example:
+
         set_server_address(
             "192.168.1.10",
             8000
@@ -63,12 +78,35 @@ def set_server_address(
 
     """
 
+
     global BASE_URL
 
 
+
     BASE_URL = (
+
         f"http://{host}:{port}"
+
     )
+
+
+
+
+
+# ==========================================================
+# Get Current Server URL
+# ==========================================================
+
+def get_server_url():
+
+    """
+    Return current server URL.
+
+    Returns:
+        str
+    """
+
+    return BASE_URL
 
 
 
@@ -86,39 +124,30 @@ def send_request(
     """
     Send request to GeoMaka POS Server.
 
-    Args:
-
-        endpoint (str):
-            API endpoint.
-
-        data (dict):
-            Request data.
-
-        method (str):
-            HTTP method.
-
     Returns:
 
         dict:
             Server response.
 
-        None:
-            Connection failure.
-
     """
 
 
     url = (
+
         BASE_URL
+
         +
+
         endpoint
+
     )
+
 
 
     try:
 
 
-        if method == "GET":
+        if method.upper() == "GET":
 
 
             response = requests.get(
@@ -127,10 +156,9 @@ def send_request(
 
                 params=data,
 
-                timeout=10
+                timeout=REQUEST_TIMEOUT
 
             )
-
 
 
         else:
@@ -142,7 +170,7 @@ def send_request(
 
                 json=data,
 
-                timeout=10
+                timeout=REQUEST_TIMEOUT
 
             )
 
@@ -165,7 +193,7 @@ def send_request(
                 "error",
 
             "message":
-                "Cannot connect to server."
+                "Cannot connect to GeoMaka POS Server."
 
         }
 
@@ -180,7 +208,7 @@ def send_request(
                 "error",
 
             "message":
-                "Server timeout."
+                "Server response timeout."
 
         }
 
@@ -208,15 +236,18 @@ def send_request(
 # ==========================================================
 
 def test_connection():
+
     """
-    Test connection with GeoMaka POS Server.
+    Test if GeoMaka POS Server is reachable.
 
     Returns:
+
         True:
-            Server reachable.
+            Server available.
 
         False:
             Server unavailable.
+
     """
 
 
@@ -227,7 +258,7 @@ def test_connection():
 
             BASE_URL,
 
-            timeout=5
+            timeout=CONNECTION_TIMEOUT
 
         )
 
@@ -236,7 +267,7 @@ def test_connection():
 
 
 
-    except:
+    except Exception:
 
 
         return False

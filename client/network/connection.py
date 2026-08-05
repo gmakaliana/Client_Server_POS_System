@@ -11,12 +11,17 @@ Purpose:
 Responsibilities:
     - Test server availability.
     - Store connection state.
-    - Provide connection status.
+    - Provide connection information.
     - Handle connection changes.
 
 Company:
     GeoMaka Technologies
 """
+
+
+
+from datetime import datetime
+
 
 
 from client.network.api_client import (
@@ -25,11 +30,16 @@ from client.network.api_client import (
 
 
 
+
+
 # ==========================================================
 # Connection State
 # ==========================================================
 
 SERVER_CONNECTED = False
+
+
+LAST_CONNECTION_CHECK = None
 
 
 
@@ -48,10 +58,18 @@ def connect_to_server():
             True if connection successful.
     """
 
+
     global SERVER_CONNECTED
+    global LAST_CONNECTION_CHECK
+
 
 
     SERVER_CONNECTED = test_connection()
+
+
+
+    LAST_CONNECTION_CHECK = datetime.now()
+
 
 
     return SERVER_CONNECTED
@@ -69,6 +87,7 @@ def disconnect_server():
     Mark server as disconnected.
 
     Used when:
+
         - Application closes.
         - Server becomes unavailable.
 
@@ -76,7 +95,9 @@ def disconnect_server():
         None
     """
 
+
     global SERVER_CONNECTED
+
 
 
     SERVER_CONNECTED = False
@@ -97,7 +118,68 @@ def is_server_connected():
         bool
     """
 
+
     return SERVER_CONNECTED
+
+
+
+
+
+# ==========================================================
+# Get Last Connection Check
+# ==========================================================
+
+def get_last_connection_check():
+
+    """
+    Return last connection check time.
+
+    Returns:
+
+        datetime or None
+    """
+
+
+    return LAST_CONNECTION_CHECK
+
+
+
+
+
+# ==========================================================
+# Get Connection Information
+# ==========================================================
+
+def get_connection_information():
+
+    """
+    Return complete connection status.
+
+    Used by:
+
+        - Dashboard.
+        - System information window.
+
+    Returns:
+
+        dict
+    """
+
+
+    return {
+
+
+        "connected":
+
+            SERVER_CONNECTED,
+
+
+        "last_checked":
+
+            LAST_CONNECTION_CHECK
+
+
+    }
 
 
 
@@ -112,11 +194,14 @@ def refresh_connection():
     Re-check server availability.
 
     Used by:
+
         - Dashboard.
         - Background monitoring.
 
     Returns:
+
         bool
     """
+
 
     return connect_to_server()
