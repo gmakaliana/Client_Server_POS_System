@@ -10,7 +10,7 @@ Purpose:
 Responsibilities:
     - Start the server application.
     - Initialize logging.
-    - Register server events.
+    - Register WebSocket communication.
     - Provide server health status.
 
 Company:
@@ -20,26 +20,64 @@ Company:
 
 import uvicorn
 
+
 from fastapi import FastAPI
 
 
-# Import server configuration.
+
+
+
+# ==========================================================
+# Import Configuration
+# ==========================================================
 
 from server.config import (
+
     SERVER_NAME,
+
     SERVER_VERSION,
+
     SERVER_HOST,
+
     SERVER_PORT,
+
     DEBUG_MODE
+
 )
 
 
-# Import logging functions.
+
+
+
+# ==========================================================
+# Import Logging
+# ==========================================================
 
 from server.logs.logger import (
+
     log_info,
+
     log_error
+
 )
+
+
+
+
+
+# ==========================================================
+# Import WebSocket
+# ==========================================================
+
+from server.websocket.websocket_manager import (
+
+    websocket_router
+
+)
+
+
+
+
 
 
 
@@ -48,9 +86,38 @@ from server.logs.logger import (
 # ==========================================================
 
 app = FastAPI(
+
     title=SERVER_NAME,
+
     version=SERVER_VERSION
+
 )
+
+
+
+
+
+
+
+
+
+# ==========================================================
+# Register WebSocket Routes
+# ==========================================================
+
+app.include_router(
+
+    websocket_router
+
+)
+
+
+
+
+
+
+
+
 
 
 
@@ -60,23 +127,23 @@ app = FastAPI(
 
 @app.on_event("startup")
 async def startup_event():
+
     """
-    Execute tasks when the server starts.
-
-    Current responsibilities:
-        - Confirm server startup.
-        - Write startup information to logs.
-
-    Future phases:
-        - Connect database.
-        - Load system settings.
-        - Initialize services.
+    Execute tasks when server starts.
     """
 
 
     log_info(
+
         f"{SERVER_NAME} started successfully."
+
     )
+
+
+
+
+
+
 
 
 
@@ -86,19 +153,23 @@ async def startup_event():
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    """
-    Execute tasks when the server stops.
 
-    Future phases:
-        - Close database connections.
-        - Save pending operations.
-        - Shutdown services safely.
+    """
+    Execute tasks when server stops.
     """
 
 
     log_info(
+
         f"{SERVER_NAME} stopped successfully."
+
     )
+
+
+
+
+
+
 
 
 
@@ -108,52 +179,88 @@ async def shutdown_event():
 
 @app.get("/")
 async def server_health():
+
     """
     Check server status.
-
-    Returns:
-        dict:
-            Current server information.
     """
 
 
     return {
-        "company": "GeoMaka Technologies",
-        "server": SERVER_NAME,
-        "version": SERVER_VERSION,
-        "status": "running"
+
+
+        "company":
+
+            "GeoMaka Technologies",
+
+
+        "server":
+
+            SERVER_NAME,
+
+
+        "version":
+
+            SERVER_VERSION,
+
+
+        "status":
+
+            "running"
+
     }
 
 
 
+
+
+
+
+
+
+
+
 # ==========================================================
-# Server Start Function
+# Start Server
 # ==========================================================
 
 def start_server():
-    """
-    Start the GeoMaka POS Server.
 
-    Uses:
-        Uvicorn ASGI server.
+    """
+    Start GeoMaka POS Server.
     """
 
 
     try:
 
+
         uvicorn.run(
+
             "server.main:app",
+
             host=SERVER_HOST,
+
             port=SERVER_PORT,
+
             reload=DEBUG_MODE
+
         )
+
 
 
     except Exception as error:
 
+
         log_error(
+
             f"Server startup failed: {error}"
+
         )
+
+
+
+
+
+
 
 
 
@@ -162,5 +269,6 @@ def start_server():
 # ==========================================================
 
 if __name__ == "__main__":
+
 
     start_server()

@@ -13,6 +13,7 @@ Responsibilities:
     - Retrieve user information.
     - Validate user permissions.
     - Connect API layer with user services.
+    - Expose FastAPI user endpoints.
 
 Company:
     GeoMaka Technologies
@@ -20,32 +21,56 @@ Company:
 
 
 
+
+
+from fastapi import APIRouter
+
+
+
+
+
 from server.auth.authentication import (
+
     authenticate_user
+
 )
+
+
+
 
 
 from server.database.db import (
+
     fetch_query
+
 )
+
+
+
 
 
 from server.auth.permissions import (
+
     can_view_user,
+
     can_create_user,
+
     can_delete_user
+
 )
+
+
+
 
 
 from shared.protocol import (
+
     success_response,
+
     failed_response,
+
     error_response
-)
 
-
-from shared.constants import (
-    STATUS_SUCCESS
 )
 
 
@@ -53,10 +78,31 @@ from shared.constants import (
 
 
 # ==========================================================
-# User Login API
+# Create API Router
+# ==========================================================
+
+router = APIRouter(
+
+    prefix="/users",
+
+    tags=["Users"]
+
+)
+
+
+
+
+
+
+
+
+
+# ==========================================================
+# User Login API Logic
 # ==========================================================
 
 def login_api(data):
+
     """
     Authenticate user.
 
@@ -70,17 +116,25 @@ def login_api(data):
     """
 
 
+
     try:
 
 
         username = data.get(
+
             "username"
+
         )
 
 
         password = data.get(
+
             "password"
+
         )
+
+
+
 
 
         user = authenticate_user(
@@ -90,6 +144,8 @@ def login_api(data):
             password
 
         )
+
+
 
 
 
@@ -104,6 +160,8 @@ def login_api(data):
 
 
 
+
+
         if not user:
 
 
@@ -112,6 +170,8 @@ def login_api(data):
                 "Invalid username or password."
 
             )
+
+
 
 
 
@@ -125,6 +185,8 @@ def login_api(data):
 
 
 
+
+
     except Exception as error:
 
 
@@ -133,6 +195,48 @@ def login_api(data):
             str(error)
 
         )
+
+
+
+
+
+
+
+
+
+# ==========================================================
+# FastAPI Login Endpoint
+# ==========================================================
+
+@router.post("/login")
+async def login_endpoint(data: dict):
+
+    """
+    Handle client login request.
+
+    Request:
+
+        {
+            "username": "admin",
+            "password": "password"
+        }
+
+    Returns:
+
+        User authentication response.
+
+    """
+
+
+    return login_api(
+
+        data
+
+    )
+
+
+
+
 
 
 
@@ -145,6 +249,7 @@ def login_api(data):
 def get_users_api(
         current_user
 ):
+
     """
     Return users visible to current user.
 
@@ -156,36 +261,54 @@ def get_users_api(
     """
 
 
+
     try:
 
 
         users = fetch_query(
+
 
             """
 
             SELECT
 
                 user_id,
+
                 username,
+
                 role,
+
                 first_name,
+
                 last_name,
+
                 phone,
+
                 email,
+
                 is_active,
+
                 created_at
+
 
             FROM users
 
+
             ORDER BY user_id
 
+
             """
+
 
         )
 
 
 
+
+
         allowed_users = []
+
+
 
 
 
@@ -194,26 +317,38 @@ def get_users_api(
 
             if can_view_user(
 
+
                 current_user,
 
+
                 user["role"]
+
 
             ):
 
 
                 allowed_users.append(
+
                     user
+
                 )
+
+
 
 
 
         return success_response(
 
+
             allowed_users,
+
 
             "Users loaded."
 
+
         )
+
+
 
 
 
@@ -222,9 +357,15 @@ def get_users_api(
 
         return error_response(
 
+
             str(error)
 
+
         )
+
+
+
+
 
 
 
@@ -237,6 +378,7 @@ def get_users_api(
 def get_user_api(
         user_id
 ):
+
     """
     Return single user.
 
@@ -248,29 +390,42 @@ def get_user_api(
     """
 
 
+
     try:
 
 
         users = fetch_query(
+
 
             """
 
             SELECT
 
                 user_id,
+
                 username,
+
                 role,
+
                 first_name,
+
                 last_name,
+
                 phone,
+
                 email,
+
                 is_active
+
 
             FROM users
 
+
             WHERE user_id=%s
 
+
             """,
+
 
             (
 
@@ -278,7 +433,10 @@ def get_user_api(
 
             )
 
+
         )
+
+
 
 
 
@@ -293,11 +451,15 @@ def get_user_api(
 
 
 
+
+
         return success_response(
 
             users[0]
 
         )
+
+
 
 
 
@@ -314,6 +476,10 @@ def get_user_api(
 
 
 
+
+
+
+
 # ==========================================================
 # Create User API
 # ==========================================================
@@ -322,10 +488,12 @@ def create_user_api(
         current_user,
         new_role
 ):
+
     """
     Check permission before creating user.
 
-    Actual creation will be handled by:
+    Actual creation handled by:
+
         server/modules/users/user_service.py
 
     """
@@ -334,9 +502,12 @@ def create_user_api(
 
     if not can_create_user(
 
+
         current_user,
 
+
         new_role
+
 
     ):
 
@@ -346,6 +517,8 @@ def create_user_api(
             "Permission denied."
 
         )
+
+
 
 
 
@@ -361,6 +534,10 @@ def create_user_api(
 
 
 
+
+
+
+
 # ==========================================================
 # Delete User API
 # ==========================================================
@@ -369,6 +546,7 @@ def delete_user_api(
         current_user,
         target_user
 ):
+
     """
     Check permission before deleting user.
     """
@@ -377,9 +555,12 @@ def delete_user_api(
 
     if not can_delete_user(
 
+
         current_user,
 
+
         target_user
+
 
     ):
 
@@ -389,6 +570,8 @@ def delete_user_api(
             "Permission denied."
 
         )
+
+
 
 
 

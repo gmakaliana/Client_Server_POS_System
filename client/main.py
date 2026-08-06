@@ -11,9 +11,8 @@ Responsibilities:
     - Start client application.
     - Load client configuration.
     - Prepare client environment.
-    - Test server connection.
     - Start WebSocket communication.
-    - Initialize GUI later.
+    - Start Login GUI.
 
 Company:
     GeoMaka Technologies
@@ -23,6 +22,8 @@ Company:
 import os
 
 import sys
+
+import tkinter as tk
 
 
 
@@ -59,9 +60,7 @@ from client.config import (
 
     CLIENT_VERSION,
 
-    get_server_address,
-
-    get_client_information
+    get_server_address
 
 )
 
@@ -87,19 +86,34 @@ from client.utils.app_paths import (
 # Import Network
 # ==========================================================
 
-from client.network.connection import (
-
-    connect_to_server
-
-)
-
-
-
 from client.network.websocket_client import (
 
     connect_websocket
 
 )
+
+
+from client.network.request_manager import (
+
+    RequestManager
+
+)
+
+
+
+
+
+# ==========================================================
+# Import GUI
+# ==========================================================
+
+from client.gui.login_window import (
+
+    LoginWindow
+
+)
+
+
 
 
 
@@ -123,7 +137,7 @@ def load_client_configuration():
 
 
 
-    configuration = {
+    return {
 
 
         "client_name":
@@ -145,12 +159,10 @@ def load_client_configuration():
 
             port
 
-
     }
 
 
 
-    return configuration
 
 
 
@@ -173,14 +185,17 @@ def initialize_client():
         "=" * 50
     )
 
+
     print(
         CLIENT_NAME
     )
+
 
     print(
         "Version:",
         CLIENT_VERSION
     )
+
 
     print(
         "=" * 50
@@ -200,44 +215,22 @@ def initialize_client():
 
 
 
+
+
+
 # ==========================================================
-# Connect To Server
+# Initialize WebSocket Network
 # ==========================================================
 
 def initialize_network():
 
     """
-    Initialize client networking.
-
-    Includes:
-
-        - HTTP connection test.
-        - WebSocket connection.
-
+    Initialize WebSocket communication.
     """
 
 
     print(
-        "Testing GeoMaka POS Server connection..."
-    )
-
-
-
-    if not connect_to_server():
-
-
-        print(
-            "Server connection failed."
-        )
-
-
-        return False
-
-
-
-
-    print(
-        "HTTP Server connection successful."
+        "Connecting to GeoMaka POS Server..."
     )
 
 
@@ -272,6 +265,48 @@ def initialize_network():
 
 
 
+
+
+
+# ==========================================================
+# Start Login Window
+# ==========================================================
+
+def start_login():
+
+    """
+    Start GeoMaka POS login interface.
+    """
+
+
+    root = tk.Tk()
+
+
+
+    connection = RequestManager()
+
+
+
+    LoginWindow(
+
+        root,
+
+        connection
+
+    )
+
+
+
+    root.mainloop()
+
+
+
+
+
+
+
+
+
 # ==========================================================
 # Start Application
 # ==========================================================
@@ -283,9 +318,7 @@ def start_application():
     """
 
 
-    configuration = (
-        load_client_configuration()
-    )
+    configuration = load_client_configuration()
 
 
 
@@ -297,9 +330,12 @@ def start_application():
         "Configuration:"
     )
 
+
     print(
         configuration
     )
+
+
 
 
 
@@ -316,14 +352,16 @@ def start_application():
 
 
 
-    # ======================================================
-    # LOGIN WINDOW WILL START HERE
-    # ======================================================
-
 
     print(
-        "Login window will start here."
+        "Starting Login Window..."
     )
+
+
+
+    start_login()
+
+
 
 
 
