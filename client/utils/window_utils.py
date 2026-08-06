@@ -12,9 +12,11 @@ Responsibilities:
     - Center windows.
     - Disable window resizing.
     - Set application icon.
-    - Display common message boxes.
-    - Close windows safely.
+    - Display modal message boxes.
     - Confirm user actions.
+    - Open modal child windows.
+    - Manage window state.
+    - Exit application safely.
 
 Company:
     GeoMaka Technologies
@@ -41,6 +43,8 @@ def center_window(
     """
     Center a window on the screen.
     """
+
+    window.update_idletasks()
 
     screen_width = window.winfo_screenwidth()
 
@@ -88,14 +92,13 @@ def set_window_icon(
 ):
     """
     Set application icon.
-
-    Returns:
-        True if successful.
     """
 
     try:
 
-        window.iconbitmap(icon_path)
+        window.iconbitmap(
+            icon_path
+        )
 
         return True
 
@@ -108,20 +111,75 @@ def set_window_icon(
 
 
 # ==========================================================
-# Show Information Message
+# Make Window Modal
+# ==========================================================
+
+def make_modal(
+        window,
+        parent=None
+):
+    """
+    Make a window modal.
+    """
+
+    if parent:
+
+        window.transient(
+            parent
+        )
+
+    window.grab_set()
+
+    window.focus_force()
+
+    window.lift()
+
+
+
+
+
+# ==========================================================
+# Remove Modal State
+# ==========================================================
+
+def release_modal(window):
+    """
+    Release modal window.
+    """
+
+    try:
+
+        window.grab_release()
+
+    except Exception:
+
+        pass
+
+
+
+
+
+# ==========================================================
+# Show Information
 # ==========================================================
 
 def show_info(
         title,
-        message
+        message,
+        parent=None
 ):
     """
-    Display information message.
+    Display information dialog.
     """
 
-    messagebox.showinfo(
+    return messagebox.showinfo(
+
         title,
-        message
+
+        message,
+
+        parent=parent
+
     )
 
 
@@ -129,20 +187,26 @@ def show_info(
 
 
 # ==========================================================
-# Show Warning Message
+# Show Warning
 # ==========================================================
 
 def show_warning(
         title,
-        message
+        message,
+        parent=None
 ):
     """
-    Display warning message.
+    Display warning dialog.
     """
 
-    messagebox.showwarning(
+    return messagebox.showwarning(
+
         title,
-        message
+
+        message,
+
+        parent=parent
+
     )
 
 
@@ -150,20 +214,26 @@ def show_warning(
 
 
 # ==========================================================
-# Show Error Message
+# Show Error
 # ==========================================================
 
 def show_error(
         title,
-        message
+        message,
+        parent=None
 ):
     """
-    Display error message.
+    Display error dialog.
     """
 
-    messagebox.showerror(
+    return messagebox.showerror(
+
         title,
-        message
+
+        message,
+
+        parent=parent
+
     )
 
 
@@ -171,23 +241,26 @@ def show_error(
 
 
 # ==========================================================
-# Ask Yes / No Question
+# Ask Yes / No
 # ==========================================================
 
 def ask_confirmation(
         title,
-        message
+        message,
+        parent=None
 ):
     """
-    Ask user to confirm an action.
-
-    Returns:
-        bool
+    Display confirmation dialog.
     """
 
     return messagebox.askyesno(
+
         title,
-        message
+
+        message,
+
+        parent=parent
+
     )
 
 
@@ -200,8 +273,18 @@ def ask_confirmation(
 
 def close_window(window):
     """
-    Close a window.
+    Close a window safely.
     """
+
+    try:
+
+        release_modal(
+            window
+        )
+
+    except Exception:
+
+        pass
 
     window.destroy()
 
@@ -230,10 +313,14 @@ def hide_window(window):
 
 def show_window(window):
     """
-    Display a hidden window.
+    Show a hidden window.
     """
 
     window.deiconify()
+
+    focus_window(
+        window
+    )
 
 
 
@@ -265,10 +352,16 @@ def disable_window(window):
     Disable user interaction.
     """
 
-    window.attributes(
-        "-disabled",
-        True
-    )
+    try:
+
+        window.attributes(
+            "-disabled",
+            True
+        )
+
+    except Exception:
+
+        pass
 
 
 
@@ -283,10 +376,16 @@ def enable_window(window):
     Enable user interaction.
     """
 
-    window.attributes(
-        "-disabled",
-        False
-    )
+    try:
+
+        window.attributes(
+            "-disabled",
+            False
+        )
+
+    except Exception:
+
+        pass
 
 
 
@@ -298,20 +397,41 @@ def enable_window(window):
 
 def open_child_window(
         parent,
-        child_window_class
+        child_window_class,
+        *args,
+        **kwargs
 ):
     """
-    Open a child window and
-    make it modal.
+    Open a modal child window.
     """
 
-    child = child_window_class(parent)
+    child = child_window_class(
 
-    child.window.transient(parent)
+        parent,
 
-    child.window.grab_set()
+        *args,
 
-    child.window.focus_force()
+        **kwargs
+
+    )
+
+
+    if hasattr(
+
+            child,
+
+            "window"
+
+    ):
+
+        make_modal(
+
+            child.window,
+
+            parent
+
+        )
+
 
     return child
 
@@ -325,12 +445,17 @@ def open_child_window(
 
 def exit_application(root):
     """
-    Close the application.
+    Exit GeoMaka POS safely.
     """
 
     if ask_confirmation(
+
         "Exit",
-        "Are you sure you want to exit GeoMaka POS?"
+
+        "Are you sure you want to exit GeoMaka POS?",
+
+        root
+
     ):
 
         root.destroy()

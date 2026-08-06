@@ -12,7 +12,7 @@ Responsibilities:
     - Display admin dashboard.
     - Display available modules.
     - Check user permissions.
-    - Open management windows later.
+    - Open management windows.
     - Handle logout process.
 
 Company:
@@ -21,8 +21,6 @@ Company:
 
 
 import tkinter as tk
-
-from tkinter import messagebox
 
 
 
@@ -87,7 +85,9 @@ from client.utils.window_utils import (
 
     show_info,
 
-    focus_window
+    focus_window,
+
+    ask_confirmation
 
 )
 
@@ -105,9 +105,13 @@ class AdminDashboard:
 
 
     def __init__(
+
             self,
+
             parent,
+
             on_logout=None
+
     ):
 
 
@@ -188,6 +192,7 @@ class AdminDashboard:
 
 
 
+
 # ==========================================================
 # Create Interface
 # ==========================================================
@@ -201,17 +206,17 @@ class AdminDashboard:
 
 
 
-        header = tk.Label(
+        title = tk.Label(
 
             self.window,
 
-            text="GeoMaka POS Administration",
+            text="GeoMaka POS\nADMIN DASHBOARD",
 
             font=(
 
                 "Arial",
 
-                18,
+                22,
 
                 "bold"
 
@@ -220,9 +225,9 @@ class AdminDashboard:
         )
 
 
-        header.pack(
+        title.pack(
 
-            pady=20
+            pady=25
 
         )
 
@@ -264,16 +269,68 @@ class AdminDashboard:
 
 
 
-        frame = tk.Frame(
+
+
+        button_frame = tk.Frame(
 
             self.window
 
         )
 
 
-        frame.pack(
+        button_frame.pack(
 
-            pady=30
+            pady=35
+
+        )
+
+
+
+        # Keep columns aligned
+
+        for column in range(3):
+
+
+            button_frame.grid_columnconfigure(
+
+                column,
+
+                weight=1
+
+            )
+
+
+
+
+
+        button_width = 18
+
+        button_height = 2
+
+
+
+
+
+        # ==================================================
+        # ROW 1
+        # ==================================================
+
+
+        self.create_button(
+
+            button_frame,
+
+            "Sales",
+
+            self.open_sales,
+
+            0,
+
+            0,
+
+            button_width,
+
+            button_height
 
         )
 
@@ -283,11 +340,19 @@ class AdminDashboard:
 
         self.create_button(
 
-            frame,
+            button_frame,
 
             "Products",
 
             self.open_products,
+
+            0,
+
+            1,
+
+            button_width,
+
+            button_height,
 
             can_manage_products(user)
 
@@ -299,11 +364,19 @@ class AdminDashboard:
 
         self.create_button(
 
-            frame,
+            button_frame,
 
             "Suppliers",
 
             self.open_suppliers,
+
+            0,
+
+            2,
+
+            button_width,
+
+            button_height,
 
             can_manage_suppliers(user)
 
@@ -313,13 +386,48 @@ class AdminDashboard:
 
 
 
+        # ==================================================
+        # ROW 2
+        # ==================================================
+
+
         self.create_button(
 
-            frame,
+            button_frame,
+
+            "Users",
+
+            self.open_users,
+
+            1,
+
+            0,
+
+            button_width,
+
+            button_height
+
+        )
+
+
+
+
+
+        self.create_button(
+
+            button_frame,
 
             "Expenses",
 
             self.open_expenses,
+
+            1,
+
+            1,
+
+            button_width,
+
+            button_height,
 
             can_manage_expenses(user)
 
@@ -331,11 +439,19 @@ class AdminDashboard:
 
         self.create_button(
 
-            frame,
+            button_frame,
 
             "Reports",
 
             self.open_reports,
+
+            1,
+
+            2,
+
+            button_width,
+
+            button_height,
 
             can_manage_reports(user)
 
@@ -345,13 +461,26 @@ class AdminDashboard:
 
 
 
+        # ==================================================
+        # ROW 3
+        # ==================================================
+
+
         self.create_button(
 
-            frame,
+            button_frame,
 
             "Settings",
 
             self.open_settings,
+
+            2,
+
+            0,
+
+            button_width,
+
+            button_height,
 
             can_manage_settings(user)
 
@@ -363,31 +492,56 @@ class AdminDashboard:
 
         self.create_button(
 
-            frame,
+            button_frame,
 
             "Audit Logs",
 
             self.open_audit_logs,
 
+            2,
+
+            1,
+
+            button_width,
+
+            button_height,
+
             can_view_audit_logs(user)
 
         )
 
-
-
-
-
-        # ==================================================
-        # Logout Button
+                # ==================================================
+        # LOGOUT BUTTON
         # ==================================================
 
-        self.create_button(
+        logout_button = tk.Button(
 
-            frame,
+            self.window,
 
-            "Logout",
+            text="LOGOUT",
 
-            self.logout
+            width=25,
+
+            height=2,
+
+            font=(
+
+                "Arial",
+
+                11,
+
+                "bold"
+
+            ),
+
+            command=self.logout
+
+        )
+
+
+        logout_button.pack(
+
+            pady=35
 
         )
 
@@ -397,16 +551,32 @@ class AdminDashboard:
 
 
 
+
+
 # ==========================================================
-# Create Dashboard Button
+# Create Button
 # ==========================================================
 
     def create_button(
+
             self,
+
             parent,
+
             text,
+
             command,
+
+            row,
+
+            column,
+
+            width,
+
+            height,
+
             allowed=True
+
     ):
 
 
@@ -416,9 +586,19 @@ class AdminDashboard:
 
             text=text,
 
-            width=25,
+            width=width,
 
-            height=2,
+            height=height,
+
+            font=(
+
+                "Arial",
+
+                11,
+
+                "bold"
+
+            ),
 
             command=command
 
@@ -437,11 +617,19 @@ class AdminDashboard:
 
 
 
-        button.pack(
+        button.grid(
 
-            pady=5
+            row=row,
+
+            column=column,
+
+            padx=15,
+
+            pady=15
 
         )
+
+
 
 
 
@@ -456,7 +644,7 @@ class AdminDashboard:
     def logout(self):
 
 
-        result = messagebox.askyesno(
+        result = ask_confirmation(
 
             "Logout",
 
@@ -479,11 +667,7 @@ class AdminDashboard:
 
 
 
-
-
         self.window.destroy()
-
-
 
 
 
@@ -498,11 +682,32 @@ class AdminDashboard:
 
 
 
+
+
+
 # ==========================================================
 # Module Open Functions
 # ==========================================================
 
+    def open_sales(self):
+
+
+        show_info(
+
+            "Sales",
+
+            "Sales Window will open here."
+
+        )
+
+
+
+
+
+
+
     def open_products(self):
+
 
         show_info(
 
@@ -516,7 +721,10 @@ class AdminDashboard:
 
 
 
+
+
     def open_suppliers(self):
+
 
         show_info(
 
@@ -530,7 +738,27 @@ class AdminDashboard:
 
 
 
+
+
+    def open_users(self):
+
+
+        show_info(
+
+            "Users",
+
+            "User Management Window will open here."
+
+        )
+
+
+
+
+
+
+
     def open_expenses(self):
+
 
         show_info(
 
@@ -544,7 +772,10 @@ class AdminDashboard:
 
 
 
+
+
     def open_reports(self):
+
 
         show_info(
 
@@ -558,7 +789,10 @@ class AdminDashboard:
 
 
 
+
+
     def open_settings(self):
+
 
         show_info(
 
@@ -572,11 +806,14 @@ class AdminDashboard:
 
 
 
+
+
     def open_audit_logs(self):
+
 
         show_info(
 
-            "Audit",
+            "Audit Logs",
 
             "Audit Logs Window will open here."
 
