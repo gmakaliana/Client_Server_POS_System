@@ -2,23 +2,23 @@
 GeoMaka POS Cashier Dashboard
 
 File:
-    client/gui/dashboard/cashier_dashboard.py
+client/gui/dashboard/cashier_dashboard.py
 
 Purpose:
-    Provide the main dashboard interface
-    for GeoMaka POS cashiers.
+Provide the main dashboard interface
+for GeoMaka POS cashiers.
 
 Responsibilities:
-    - Display cashier dashboard.
-    - Display logged-in user information.
-    - Open sales window later.
-    - Handle logout process.
-    - Manage dashboard lifecycle.
+
+- Display cashier dashboard.
+- Display logged-in user information.
+- Open sales module.
+- Handle logout process.
+- Manage dashboard lifecycle.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
-
 
 
 import tkinter as tk
@@ -38,70 +38,105 @@ from client.auth.session import (
 
 
 
+# ==========================================================
+# Import Utilities
+# ==========================================================
+
+from client.utils.gui_theme import (
+    apply_theme
+)
+
+from client.utils.window_utils import (
+    center_window,
+    disable_resize,
+    focus_window
+)
+
 
 
 # ==========================================================
-# Cashier Dashboard Window
+# Open Cashier Dashboard
 # ==========================================================
 
-class CashierDashboard:
+def open_cashier_dashboard(
+    parent,
+    on_logout=None
+):
+    """
+    Open cashier dashboard.
+
+    Args:
+        parent:
+            Login window.
+
+        on_logout:
+            Function called after logout.
+
+    Returns:
+        Dashboard window.
+    """
 
 
-    def __init__(
-            self,
-            parent,
-            on_logout=None
-    ):
-
-        """
-        Initialize cashier dashboard.
-
-        Args:
-
-            parent:
-                Parent Tkinter window.
-
-            on_logout:
-                Function called after logout.
-
-        """
+    window = tk.Toplevel(
+        parent
+    )
 
 
-        self.parent = parent
+    window.title(
+        "GeoMaka POS - Cashier Dashboard"
+    )
 
-        self.on_logout = on_logout
+
+    center_window(
+        window,
+        800,
+        550
+    )
+
+
+    disable_resize(
+        window
+    )
+
+
+    apply_theme(
+        window
+    )
 
 
 
-        self.window = tk.Toplevel(
-            parent
+    window.protocol(
+
+        "WM_DELETE_WINDOW",
+
+        lambda:
+        logout(
+
+            window,
+
+            on_logout
+
         )
 
-
-        self.window.title(
-            "GeoMaka POS - Cashier Dashboard"
-        )
-
-
-        self.window.geometry(
-            "800x550"
-        )
-
-
-        self.window.resizable(
-            False,
-            False
-        )
-
-
-        self.window.protocol(
-            "WM_DELETE_WINDOW",
-            self.logout
-        )
+    )
 
 
 
-        self.create_interface()
+    create_interface(
+
+        window,
+
+        on_logout
+
+    )
+
+
+    focus_window(
+        window
+    )
+
+
+    return window
 
 
 
@@ -111,160 +146,153 @@ class CashierDashboard:
 # Create Interface
 # ==========================================================
 
-    def create_interface(self):
+def create_interface(
+    window,
+    on_logout
+):
+    """
+    Create dashboard interface.
+    """
 
 
-        user = get_session_user()
+    user = get_session_user()
 
 
 
-        # ==================================================
-        # Header
-        # ==================================================
+    header = tk.Label(
 
-        header = tk.Label(
+        window,
 
-            self.window,
+        text="GeoMaka POS\nCASHIER DASHBOARD",
 
-            text="GeoMaka POS Cashier",
+        font=(
+
+            "Arial",
+
+            20,
+
+            "bold"
+
+        )
+
+    )
+
+
+    header.pack(
+
+        pady=25
+
+    )
+
+
+
+    if user:
+
+
+        welcome = tk.Label(
+
+            window,
+
+            text=(
+
+                f"Welcome: "
+
+                f"{user.get('first_name')} "
+
+                f"{user.get('last_name')}"
+
+            ),
 
             font=(
 
                 "Arial",
 
-                18,
-
-                "bold"
+                12
 
             )
 
         )
 
 
-        header.pack(
-            pady=20
-        )
+        welcome.pack()
 
 
 
+        role = tk.Label(
 
+            window,
 
-        # ==================================================
-        # User Information
-        # ==================================================
+            text=(
 
-        if user:
+                f"Role: "
 
+                f"{user.get('role')}"
 
-            welcome = tk.Label(
+            ),
 
-                self.window,
+            font=(
 
-                text=(
+                "Arial",
 
-                    f"Welcome: "
-                    f"{user.get('first_name')} "
-                    f"{user.get('last_name')}"
-
-                ),
-
-                font=(
-
-                    "Arial",
-
-                    12
-
-                )
+                11
 
             )
 
-
-            welcome.pack()
-
-
-
-            role = tk.Label(
-
-                self.window,
-
-                text=(
-
-                    f"Role: "
-                    f"{user.get('role')}"
-
-                ),
-
-                font=(
-
-                    "Arial",
-
-                    11
-
-                )
-
-            )
-
-
-            role.pack(
-
-                pady=(0,20)
-
-            )
-
-
-
-
-
-        # ==================================================
-        # Dashboard Buttons
-        # ==================================================
-
-        button_frame = tk.Frame(
-
-            self.window
-
         )
 
 
-        button_frame.pack(
+        role.pack(
 
-            pady=20
+            pady=10
 
         )
 
 
 
 
+    button_frame = tk.Frame(
 
-        # Sales Button
+        window
 
-        self.create_button(
+    )
 
-            button_frame,
 
-            "Sales",
+    button_frame.pack(
 
-            self.open_sales
+        pady=30
+
+    )
+
+
+
+    create_button(
+
+        button_frame,
+
+        "Sales",
+
+        open_sales
+
+    )
+
+
+
+    create_button(
+
+        button_frame,
+
+        "Logout",
+
+        lambda:
+        logout(
+
+            window,
+
+            on_logout
 
         )
 
-
-
-
-
-        # Logout Button
-
-        self.create_button(
-
-            button_frame,
-
-            "Logout",
-
-            self.logout
-
-        )
-
-
+    )
 
 
 
@@ -274,36 +302,46 @@ class CashierDashboard:
 # Create Button
 # ==========================================================
 
-    def create_button(
-            self,
-            parent,
-            text,
-            command
-    ):
+def create_button(
+    parent,
+    text,
+    command
+):
+    """
+    Create dashboard button.
+    """
 
 
-        button = tk.Button(
+    button = tk.Button(
 
-            parent,
+        parent,
 
-            text=text,
+        text=text,
 
-            width=25,
+        width=25,
 
-            height=2,
+        height=2,
 
-            command=command
+        font=(
 
-        )
+            "Arial",
+
+            11,
+
+            "bold"
+
+        ),
+
+        command=command
+
+    )
 
 
-        button.pack(
+    button.pack(
 
-            pady=5
+        pady=8
 
-        )
-
-
+    )
 
 
 
@@ -313,25 +351,22 @@ class CashierDashboard:
 # Open Sales
 # ==========================================================
 
-    def open_sales(self):
+def open_sales():
+    """
+    Open sales module.
 
-        """
-        Open sales module.
-
-        Sales window will be connected
-        in later development phase.
-        """
-
-
-        messagebox.showinfo(
-
-            "Sales",
-
-            "Sales Window will open here."
-
-        )
+    Sales module will be connected
+    during sales development phase.
+    """
 
 
+    messagebox.showinfo(
+
+        "Sales",
+
+        "Sales module will open here."
+
+    )
 
 
 
@@ -341,55 +376,38 @@ class CashierDashboard:
 # Logout
 # ==========================================================
 
-    def logout(self):
-
-        """
-        Logout current cashier.
-
-        Responsibilities:
-
-        - Clear client session.
-        - Close dashboard.
-        - Return to login window.
-        """
+def logout(
+    window,
+    on_logout=None
+):
+    """
+    Logout current cashier.
+    """
 
 
-        result = messagebox.askyesno(
+    result = messagebox.askyesno(
 
-            "Logout",
+        "Logout",
 
-            "Are you sure you want to logout?"
+        "Are you sure you want to logout?"
 
-        )
+    )
 
 
-        if not result:
+    if not result:
 
-            return
+        return
 
 
 
-
-
-        # Clear current session
-
-        clear_session()
+    clear_session()
 
 
 
-
-
-        # Close dashboard
-
-        self.window.destroy()
+    window.destroy()
 
 
 
+    if on_logout:
 
-
-        # Notify application
-
-        if self.on_logout:
-
-
-            self.on_logout()
+        on_logout()

@@ -1,584 +1,311 @@
 """
-GeoMaka POS Users API
+GeoMaka POS Users API Handler
 
 File:
-    server/api/users_api.py
+server/api/users_api.py
 
 Purpose:
-    Handle user-related requests
-    from GeoMaka POS clients.
+Handle user management WebSocket actions.
 
 Responsibilities:
-    - Process login requests.
-    - Retrieve user information.
-    - Validate user permissions.
-    - Connect API layer with user services.
-    - Expose FastAPI user endpoints.
+
+- Receive user actions.
+- Validate requests.
+- Route to user service.
+- Return responses.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
+from server.modules.users.user_service import (
 
+    get_users,
 
+    create_user,
 
-from fastapi import APIRouter
+    update_user,
 
+    reset_password,
 
+    toggle_user_status,
 
-
-
-from server.auth.authentication import (
-
-    authenticate_user
-
-)
-
-
-
-
-
-from server.database.db import (
-
-    fetch_query
+    delete_user
 
 )
-
-
-
-
-
-from server.auth.permissions import (
-
-    can_view_user,
-
-    can_create_user,
-
-    can_delete_user
-
-)
-
-
-
-
-
-from shared.protocol import (
-
-    success_response,
-
-    failed_response,
-
-    error_response
-
-)
-
-
 
 
 
 # ==========================================================
-# Create API Router
+# Handle User Requests
 # ==========================================================
 
-router = APIRouter(
-
-    prefix="/users",
-
-    tags=["Users"]
-
-)
-
-
-
-
-
-
-
-
-
-# ==========================================================
-# User Login API Logic
-# ==========================================================
-
-def login_api(data):
-
+def handle_users_request(request):
     """
-    Authenticate user.
+    Process user management actions.
 
     Args:
-        data(dict):
-            username
-            password
+        request(dict):
+            WebSocket message.
 
     Returns:
-        dict
+        dict:
+            Response message.
     """
-
 
 
     try:
 
 
-        username = data.get(
-
-            "username"
-
-        )
-
-
-        password = data.get(
-
-            "password"
-
+        action = request.get(
+            "action"
         )
 
 
 
+        # ==================================================
+        # GET USERS
+        # ==================================================
 
+        if action == "get_users":
 
-        user = authenticate_user(
 
-            username,
+            return {
 
-            password
+                "success": True,
 
-        )
+                "users":
+                    get_users()
 
+            }
 
 
 
+        # ==================================================
+        # CREATE USER
+        # ==================================================
 
-        if user == "inactive":
+        elif action == "create_user":
 
 
-            return failed_response(
+            required = [
 
-                "Account is inactive."
+                "username",
 
-            )
+                "password",
 
+                "role",
 
+                "first_name",
 
+                "last_name"
 
+            ]
 
-        if not user:
 
-
-            return failed_response(
-
-                "Invalid username or password."
-
-            )
-
-
-
-
-
-        return success_response(
-
-            user,
-
-            "Login successful."
-
-        )
-
-
-
-
-
-    except Exception as error:
-
-
-        return error_response(
-
-            str(error)
-
-        )
-
-
-
-
-
-
-
-
-
-# ==========================================================
-# FastAPI Login Endpoint
-# ==========================================================
-
-@router.post("/login")
-async def login_endpoint(data: dict):
-
-    """
-    Handle client login request.
-
-    Request:
-
-        {
-            "username": "admin",
-            "password": "password"
-        }
-
-    Returns:
-
-        User authentication response.
-
-    """
-
-
-    return login_api(
-
-        data
-
-    )
-
-
-
-
-
-
-
-
-
-# ==========================================================
-# Get All Users API
-# ==========================================================
-
-def get_users_api(
-        current_user
-):
-
-    """
-    Return users visible to current user.
-
-    Args:
-        current_user(dict)
-
-    Returns:
-        dict
-    """
-
-
-
-    try:
-
-
-        users = fetch_query(
-
-
-            """
-
-            SELECT
-
-                user_id,
-
-                username,
-
-                role,
-
-                first_name,
-
-                last_name,
-
-                phone,
-
-                email,
-
-                is_active,
-
-                created_at
-
-
-            FROM users
-
-
-            ORDER BY user_id
-
-
-            """
-
-
-        )
-
-
-
-
-
-        allowed_users = []
-
-
-
-
-
-        for user in users:
-
-
-            if can_view_user(
-
-
-                current_user,
-
-
-                user["role"]
-
-
+            if not validate_fields(
+                request,
+                required
             ):
 
 
-                allowed_users.append(
+                return {
 
-                    user
+                    "success": False,
 
+                    "message":
+                        "Missing required fields."
+
+                }
+
+
+
+
+            return create_user(
+
+                username=request.get(
+                    "username"
+                ),
+
+                password=request.get(
+                    "password"
+                ),
+
+                role=request.get(
+                    "role"
+                ),
+
+                first_name=request.get(
+                    "first_name"
+                ),
+
+                last_name=request.get(
+                    "last_name"
+                ),
+
+                phone=request.get(
+                    "phone"
+                ),
+
+                email=request.get(
+                    "email"
                 )
 
+            )
 
 
 
+        # ==================================================
+        # UPDATE USER
+        # ==================================================
 
-        return success_response(
-
-
-            allowed_users,
-
-
-            "Users loaded."
+        elif action == "update_user":
 
 
-        )
+            return update_user(
+
+                user_id=request.get(
+                    "user_id"
+                ),
+
+                role=request.get(
+                    "role"
+                ),
+
+                first_name=request.get(
+                    "first_name"
+                ),
+
+                last_name=request.get(
+                    "last_name"
+                ),
+
+                phone=request.get(
+                    "phone"
+                ),
+
+                email=request.get(
+                    "email"
+                ),
+
+                is_active=request.get(
+                    "is_active"
+                )
+
+            )
 
 
+
+        # ==================================================
+        # RESET PASSWORD
+        # ==================================================
+
+        elif action == "reset_password":
+
+
+            return reset_password(
+
+                user_id=request.get(
+                    "user_id"
+                ),
+
+                new_password=request.get(
+                    "new_password"
+                )
+
+            )
+
+
+
+        # ==================================================
+        # TOGGLE STATUS
+        # ==================================================
+
+        elif action == "toggle_user_status":
+
+
+            return toggle_user_status(
+
+                user_id=request.get(
+                    "user_id"
+                )
+
+            )
+
+
+
+        # ==================================================
+        # DELETE USER
+        # ==================================================
+
+        elif action == "delete_user":
+
+
+            return delete_user(
+
+                user_id=request.get(
+                    "user_id"
+                )
+
+            )
+
+
+
+        else:
+
+
+            return {
+
+                "success": False,
+
+                "message":
+                    "Unknown user action."
+
+            }
 
 
 
     except Exception as error:
 
 
-        return error_response(
-
-
-            str(error)
-
-
+        print(
+            "Users handler error:",
+            error
         )
 
 
+        return {
 
+            "success": False,
 
+            "message":
+                "Server error processing request."
 
+        }
 
 
 
 
 # ==========================================================
-# Get User By ID API
+# Validate Required Fields
 # ==========================================================
 
-def get_user_api(
-        user_id
+def validate_fields(
+        data,
+        fields
 ):
-
     """
-    Return single user.
-
-    Args:
-        user_id(int)
-
-    Returns:
-        dict
+    Check required request fields.
     """
 
 
+    for field in fields:
 
-    try:
 
+        if not data.get(field):
 
-        users = fetch_query(
+            return False
 
 
-            """
-
-            SELECT
-
-                user_id,
-
-                username,
-
-                role,
-
-                first_name,
-
-                last_name,
-
-                phone,
-
-                email,
-
-                is_active
-
-
-            FROM users
-
-
-            WHERE user_id=%s
-
-
-            """,
-
-
-            (
-
-                user_id,
-
-            )
-
-
-        )
-
-
-
-
-
-        if not users:
-
-
-            return failed_response(
-
-                "User not found."
-
-            )
-
-
-
-
-
-        return success_response(
-
-            users[0]
-
-        )
-
-
-
-
-
-    except Exception as error:
-
-
-        return error_response(
-
-            str(error)
-
-        )
-
-
-
-
-
-
-
-
-
-# ==========================================================
-# Create User API
-# ==========================================================
-
-def create_user_api(
-        current_user,
-        new_role
-):
-
-    """
-    Check permission before creating user.
-
-    Actual creation handled by:
-
-        server/modules/users/user_service.py
-
-    """
-
-
-
-    if not can_create_user(
-
-
-        current_user,
-
-
-        new_role
-
-
-    ):
-
-
-        return failed_response(
-
-            "Permission denied."
-
-        )
-
-
-
-
-
-    return success_response(
-
-        {},
-
-        "Permission granted."
-
-    )
-
-
-
-
-
-
-
-
-
-# ==========================================================
-# Delete User API
-# ==========================================================
-
-def delete_user_api(
-        current_user,
-        target_user
-):
-
-    """
-    Check permission before deleting user.
-    """
-
-
-
-    if not can_delete_user(
-
-
-        current_user,
-
-
-        target_user
-
-
-    ):
-
-
-        return failed_response(
-
-            "Permission denied."
-
-        )
-
-
-
-
-
-    return success_response(
-
-        {},
-
-        "Permission granted."
-
-    )
+    return True

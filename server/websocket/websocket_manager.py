@@ -2,14 +2,23 @@
 GeoMaka POS WebSocket Manager
 
 File:
-    server/websocket/websocket_manager.py
+server/websocket/websocket_manager.py
 
 Purpose:
-    Manage WebSocket communication between
-    GeoMaka POS Clients and Server.
+Manage WebSocket communication between
+GeoMaka POS Clients and Server.
+
+Responsibilities:
+
+- Accept client connections.
+- Receive client requests.
+- Authenticate users.
+- Process client actions.
+- Send server responses.
+- Broadcast events.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
@@ -19,10 +28,15 @@ from fastapi import (
     WebSocketDisconnect
 )
 
+from fastapi.encoders import jsonable_encoder
 
 import json
 
 
+
+# ==========================================================
+# Authentication
+# ==========================================================
 
 from server.auth.authentication import (
     authenticate_user
@@ -35,6 +49,11 @@ from server.auth.password_utils import (
 )
 
 
+
+# ==========================================================
+# Database
+# ==========================================================
+
 from server.database.db import (
     fetch_query,
     execute_query
@@ -42,131 +61,148 @@ from server.database.db import (
 
 
 
+# ==========================================================
+# API Modules
+# ==========================================================
+
+from server.api.users_api import (
+    handle_users_request
+)
+
 
 
 # ==========================================================
-# Create Router
+# Router
 # ==========================================================
 
 websocket_router = APIRouter()
 
 
 
+# ==========================================================
+# Active Connections
+# ==========================================================
+
+active_connections = []
+
 
 
 # ==========================================================
-# Connection Manager
+# Connect Client
 # ==========================================================
 
-class ConnectionManager:
+async def connect_client(
+    websocket: WebSocket
+):
+    """
+    Accept new WebSocket connection.
+    """
+
+    await websocket.accept()
 
 
-    def __init__(self):
-
-        self.connections = []
-
-
+    active_connections.append(
+        websocket
+    )
 
 
-
-    async def connect(
-            self,
-            websocket: WebSocket
-    ):
+    print(
+        "WebSocket client connected."
+    )
 
 
-        await websocket.accept()
 
+# ==========================================================
+# Disconnect Client
+# ==========================================================
 
-        self.connections.append(
+def disconnect_client(
+    websocket: WebSocket
+):
+    """
+    Remove disconnected client.
+    """
+
+    if websocket in active_connections:
+
+        active_connections.remove(
             websocket
         )
 
 
-        print(
-            "WebSocket client connected."
-        )
+    print(
+        "WebSocket client disconnected."
+    )
 
 
 
+# ==========================================================
+# Send Message
+# ==========================================================
+
+async def send_message(
+    websocket,
+    message
+):
+    """
+    Send JSON message safely.
+    """
 
 
-    def disconnect(
-            self,
-            websocket: WebSocket
-    ):
+    encoded_message = jsonable_encoder(
+        message
+    )
 
 
-        if websocket in self.connections:
+    await websocket.send_json(
+        encoded_message
+    )
 
 
-            self.connections.remove(
-                websocket
+
+# ==========================================================
+# Broadcast Message
+# ==========================================================
+
+async def broadcast_message(
+    message
+):
+    """
+    Send message to all clients.
+    """
+
+
+    encoded_message = jsonable_encoder(
+        message
+    )
+
+
+    disconnected = []
+
+
+    for connection in active_connections:
+
+
+        try:
+
+            await connection.send_json(
+                encoded_message
             )
 
 
-        print(
-            "WebSocket client disconnected."
+        except Exception:
+
+            disconnected.append(
+                connection
+            )
+
+
+
+    for connection in disconnected:
+
+        disconnect_client(
+            connection
         )
-
-
-
-
-
-    async def send_message(
-            self,
-            websocket,
-            message
-    ):
-
-
-        await websocket.send_json(
-            message
-        )
-
-
-
-
-
-    async def broadcast(
-            self,
-            message
-    ):
-
-
-        for connection in self.connections:
-
-
-            try:
-
-
-                await connection.send_json(
-                    message
-                )
-
-
-            except Exception:
-
-
-                self.disconnect(
-                    connection
-                )
-
-
-
-
-
-
-
-# ==========================================================
-# Manager Instance
-# ==========================================================
-
-manager = ConnectionManager()
-
-
-
-
 
 
 
@@ -176,11 +212,11 @@ manager = ConnectionManager()
 
 @websocket_router.websocket("/ws")
 async def websocket_endpoint(
-        websocket: WebSocket
+    websocket: WebSocket
 ):
 
 
-    await manager.connect(
+    await connect_client(
         websocket
     )
 
@@ -198,7 +234,6 @@ async def websocket_endpoint(
 
             try:
 
-
                 message = json.loads(
                     data
                 )
@@ -207,7 +242,7 @@ async def websocket_endpoint(
             except Exception:
 
 
-                await manager.send_message(
+                await send_message(
 
                     websocket,
 
@@ -228,8 +263,6 @@ async def websocket_endpoint(
 
 
 
-
-
             print(
                 "Client request:",
                 message
@@ -237,13 +270,9 @@ async def websocket_endpoint(
 
 
 
-
-
             action = message.get(
                 "action"
             )
-
-
 
 
 
@@ -254,29 +283,15 @@ async def websocket_endpoint(
             if action == "login":
 
 
-                username = message.get(
-                    "username"
-                )
-
-
-                password = message.get(
-                    "password"
-                )
-
-
-
-                print(
-                    "Login attempt:",
-                    username
-                )
-
-
-
                 user = authenticate_user(
 
-                    username,
+                    message.get(
+                        "username"
+                    ),
 
-                    password
+                    message.get(
+                        "password"
+                    )
 
                 )
 
@@ -285,7 +300,7 @@ async def websocket_endpoint(
                 if user == "inactive":
 
 
-                    await manager.send_message(
+                    await send_message(
 
                         websocket,
 
@@ -303,13 +318,7 @@ async def websocket_endpoint(
                 elif user:
 
 
-                    print(
-                        "Login successful:",
-                        username
-                    )
-
-
-                    await manager.send_message(
+                    await send_message(
 
                         websocket,
 
@@ -330,13 +339,7 @@ async def websocket_endpoint(
                 else:
 
 
-                    print(
-                        "Login failed:",
-                        username
-                    )
-
-
-                    await manager.send_message(
+                    await send_message(
 
                         websocket,
 
@@ -353,9 +356,8 @@ async def websocket_endpoint(
                     )
 
 
+
                 continue
-
-
 
 
 
@@ -384,15 +386,6 @@ async def websocket_endpoint(
 
 
 
-                print(
-                    "Password change request:",
-                    user_id
-                )
-
-
-
-
-
                 users = fetch_query(
 
                     """
@@ -408,21 +401,17 @@ async def websocket_endpoint(
                     """,
 
                     (
-
                         user_id,
-
                     )
 
                 )
 
 
 
-
-
                 if not users:
 
 
-                    await manager.send_message(
+                    await send_message(
 
                         websocket,
 
@@ -443,24 +432,16 @@ async def websocket_endpoint(
 
 
 
-
-
-                user = users[0]
-
-
-
-
-
                 if not verify_password(
 
                     current_password,
 
-                    user["password_hash"]
+                    users[0]["password_hash"]
 
                 ):
 
 
-                    await manager.send_message(
+                    await send_message(
 
                         websocket,
 
@@ -470,7 +451,7 @@ async def websocket_endpoint(
                                 "failed",
 
                             "message":
-                                "Current password is incorrect."
+                                "Current password incorrect."
 
                         }
 
@@ -495,11 +476,11 @@ async def websocket_endpoint(
 
                         must_change_password = FALSE,
 
-                        last_password_change = CURRENT_TIMESTAMP
+                        last_password_change =
+                            CURRENT_TIMESTAMP
 
 
                     WHERE user_id = %s
-
 
                     """,
 
@@ -517,18 +498,7 @@ async def websocket_endpoint(
 
 
 
-
-
-                print(
-                    "Password updated:",
-                    user_id
-                )
-
-
-
-
-
-                await manager.send_message(
+                await send_message(
 
                     websocket,
 
@@ -538,7 +508,7 @@ async def websocket_endpoint(
                             "success",
 
                         "message":
-                            "Password changed successfully."
+                            "Password changed."
 
                     }
 
@@ -548,6 +518,45 @@ async def websocket_endpoint(
                 continue
 
 
+
+
+
+            # ==================================================
+            # USER MANAGEMENT
+            # ==================================================
+
+            if action in [
+
+                "get_users",
+
+                "create_user",
+
+                "update_user",
+
+                "reset_password",
+
+                "toggle_user_status",
+
+                "delete_user"
+
+            ]:
+
+
+                response = handle_users_request(
+                    message
+                )
+
+
+                await send_message(
+
+                    websocket,
+
+                    response
+
+                )
+
+
+                continue
 
 
 
@@ -560,7 +569,7 @@ async def websocket_endpoint(
             if action == "logout":
 
 
-                await manager.send_message(
+                await send_message(
 
                     websocket,
 
@@ -570,7 +579,7 @@ async def websocket_endpoint(
                             "success",
 
                         "message":
-                            "Logout received."
+                            "Logout successful."
 
                     }
 
@@ -583,13 +592,11 @@ async def websocket_endpoint(
 
 
 
-
-
             # ==================================================
-            # UNKNOWN REQUEST
+            # UNKNOWN ACTION
             # ==================================================
 
-            await manager.send_message(
+            await send_message(
 
                 websocket,
 
@@ -607,18 +614,12 @@ async def websocket_endpoint(
 
 
 
-
-
-
-
     except WebSocketDisconnect:
 
 
-        manager.disconnect(
+        disconnect_client(
             websocket
         )
-
-
 
 
 
@@ -626,20 +627,17 @@ async def websocket_endpoint(
 
 
         print(
+
             "WebSocket Error:",
+
             error
+
         )
 
 
-        manager.disconnect(
+        disconnect_client(
             websocket
         )
-
-
-
-
-
-
 
 
 
@@ -648,12 +646,15 @@ async def websocket_endpoint(
 # ==========================================================
 
 async def broadcast_event(
-        event_type,
-        data
+    event_type,
+    data
 ):
+    """
+    Broadcast server event.
+    """
 
 
-    await manager.broadcast(
+    await broadcast_message(
 
         {
 

@@ -2,19 +2,19 @@
 GeoMaka POS Client Login
 
 File:
-    client/auth/login.py
+client/auth/login.py
 
 Purpose:
-    Handle client login requests.
+Handle client login requests.
 
 Responsibilities:
-    - Send login credentials to server.
-    - Receive authentication response.
-    - Create client session.
-    - Return login result.
+- Send login credentials to server.
+- Receive authentication response.
+- Create client session.
+- Return login result.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
@@ -30,9 +30,9 @@ from client.auth.session import (
 # ==========================================================
 
 def login_user(
-        username,
-        password,
-        server_connection
+    username,
+    password,
+    server_connection
 ):
     """
     Authenticate user through GeoMaka POS Server.
@@ -45,77 +45,84 @@ def login_user(
             User password.
 
         server_connection:
-            Client network communication object.
+            Network communication object.
 
     Returns:
 
         dict:
-            Successful login user.
+            Successful authenticated user.
 
         "inactive":
-            Disabled account.
+            User account disabled.
 
         None:
-            Failed login.
+            Authentication failed.
     """
 
+    try:
 
-    username = username.strip()
+        username = username.strip()
 
 
+        if not username or not password:
 
-    # ======================================================
-    # Send Authentication Request
-    # ======================================================
-
-    response = server_connection.send_request(
-
-        {
-
-            "action": "login",
-
-            "username": username,
-
-            "password": password
-
-        }
-
-    )
+            return None
 
 
 
-    # ======================================================
-    # Handle Failed Login
-    # ======================================================
+        # ==================================================
+        # Send Login Request
+        # ==================================================
 
-    if not response:
+        response = server_connection.send_request(
 
-        return None
+            {
 
+                "action": "login",
 
+                "username": username,
 
-    if response.get("status") == "inactive":
+                "password": password
 
-        return "inactive"
+            }
 
-
-
-    if response.get("status") != "success":
-
-        return None
+        )
 
 
+        if not response:
 
-    # ======================================================
-    # Create Client Session
-    # ======================================================
-
-    user = response.get(
-        "user"
-    )
+            return None
 
 
-    if user:
+
+        # ==================================================
+        # Handle Account Status
+        # ==================================================
+
+        if response.get("status") == "inactive":
+
+            return "inactive"
+
+
+
+        if response.get("status") != "success":
+
+            return None
+
+
+
+        # ==================================================
+        # Create Session
+        # ==================================================
+
+        user = response.get("user")
+
+
+
+        if not user:
+
+            return None
+
 
 
         create_session(
@@ -127,23 +134,26 @@ def login_user(
 
 
 
-    return None
+    except Exception as error:
+
+        print(
+            "Login error:",
+            error
+        )
+
+        return None
 
 
 
 
 
 # ==========================================================
-# Logout Helper
+# Logout User
 # ==========================================================
 
 def logout_user():
-
     """
-    Clear client session.
-
-    Returns:
-        None
+    Clear current client session.
     """
 
     clear_session()

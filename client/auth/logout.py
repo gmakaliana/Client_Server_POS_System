@@ -2,20 +2,20 @@
 GeoMaka POS Client Logout
 
 File:
-    client/auth/logout.py
+client/auth/logout.py
 
 Purpose:
-    Handle user logout from the client application.
+Handle user logout from the client application.
 
 Responsibilities:
-    - Clear current client session.
-    - Prepare logout communication with server.
-    - Provide logout status.
+- Notify server about logout.
+- Clear client session.
+- Provide logout status.
+- Handle forced logout.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
-
 
 
 from client.auth.session import (
@@ -25,22 +25,19 @@ from client.auth.session import (
 
 
 
-
-
 # ==========================================================
 # Logout User
 # ==========================================================
 
 def logout_user(
-        server_connection=None
+    server_connection=None
 ):
     """
     Logout current user.
 
     Args:
         server_connection:
-            Optional connection object used
-            to notify server.
+            Optional client network connection.
 
     Returns:
         bool:
@@ -48,51 +45,69 @@ def logout_user(
     """
 
 
-    current_user = get_session_user()
+    try:
+
+        current_user = get_session_user()
 
 
 
-    # ======================================================
-    # Notify Server
-    # ======================================================
+        # ==================================================
+        # Notify Server
+        # ==================================================
 
-    if (
+        if (
+            server_connection
+            and current_user
+        ):
 
-        server_connection
+            try:
 
-        and
+                server_connection.send_request(
 
-        current_user
+                    {
 
-    ):
+                        "action": "logout",
+
+                        "user_id":
+                            current_user.get(
+                                "user_id"
+                            )
+
+                    }
+
+                )
 
 
-        server_connection.send_request(
+            except Exception as error:
 
-            {
+                print(
+                    "Server logout notification failed:",
+                    error
+                )
 
-                "action": "logout",
 
-                "user_id":
-                    current_user.get(
-                        "user_id"
-                    )
 
-            }
+        # ==================================================
+        # Clear Local Session
+        # ==================================================
 
+        clear_session()
+
+
+
+        return True
+
+
+
+    except Exception as error:
+
+        print(
+            "Logout error:",
+            error
         )
 
 
-
-    # ======================================================
-    # Clear Client Session
-    # ======================================================
-
-    clear_session()
-
-
-
-    return True
+        return False
 
 
 
@@ -104,15 +119,13 @@ def logout_user(
 
 def force_logout():
     """
-    Clear session without contacting server.
+    Clear local session immediately.
 
     Used when:
-        - Server connection lost.
-        - Application closes unexpectedly.
-        - Session expires.
 
-    Returns:
-        None
+    - Server connection lost.
+    - Application closes unexpectedly.
+    - Session expires.
     """
 
 

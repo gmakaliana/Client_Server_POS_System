@@ -1,226 +1,103 @@
 """
-GeoMaka POS API Client
+GeoMaka POS WebSocket API Client
 
 File:
-    client/network/api_client.py
+client/network/api_client.py
 
 Purpose:
-    Provide HTTP communication between
-    GeoMaka POS Client and Server.
+Provide WebSocket communication between
+GeoMaka POS Client and Server.
 
 Responsibilities:
-    - Send API requests to server.
-    - Receive server responses.
-    - Handle connection failures.
-    - Manage server address dynamically.
+
+- Send actions to server.
+- Receive server responses.
+- Handle connection errors.
+- Provide reusable communication function.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
-import requests
-
-
-
-# ==========================================================
-# Import Client Configuration
-# ==========================================================
-
-from client.config import (
-
-    get_api_url,
-
-    SERVER_PORT,
-
-    REQUEST_TIMEOUT,
-
-    CONNECTION_TIMEOUT
-
+from client.network.websocket_client import (
+    send_request as websocket_send_request
 )
 
 
 
-
-
 # ==========================================================
-# Current Server URL
+# Send Request
 # ==========================================================
 
-BASE_URL = get_api_url()
-
-
-
-
-
-# ==========================================================
-# Update Server Address
-# ==========================================================
-
-def set_server_address(
-        host,
-        port=SERVER_PORT
-):
+def send_request(request_data):
     """
-    Update server connection details.
+    Send request to GeoMaka POS Server
+    through WebSocket.
 
-    Used for:
-
-        - Multi-terminal installation.
-        - Manual server IP entry.
-
-    Example:
-
-        set_server_address(
-            "192.168.1.10",
-            8000
-        )
-
-    """
-
-
-    global BASE_URL
-
-
-
-    BASE_URL = (
-
-        f"http://{host}:{port}"
-
-    )
-
-
-
-
-
-# ==========================================================
-# Get Current Server URL
-# ==========================================================
-
-def get_server_url():
-
-    """
-    Return current server URL.
+    Args:
+        request_data (dict):
+            Action request.
 
     Returns:
-        str
-    """
-
-    return BASE_URL
-
-
-
-
-
-# ==========================================================
-# Send API Request
-# ==========================================================
-
-def send_request(
-        endpoint,
-        data=None,
-        method="POST"
-):
-    """
-    Send request to GeoMaka POS Server.
-
-    Returns:
-
         dict:
             Server response.
-
     """
-
-
-    url = (
-
-        BASE_URL
-
-        +
-
-        endpoint
-
-    )
-
 
 
     try:
 
 
-        if method.upper() == "GET":
+        if not request_data:
 
 
-            response = requests.get(
+            return {
 
-                url,
+                "success": False,
 
-                params=data,
+                "message":
+                    "Empty request."
 
-                timeout=REQUEST_TIMEOUT
-
-            )
-
-
-        else:
-
-
-            response = requests.post(
-
-                url,
-
-                json=data,
-
-                timeout=REQUEST_TIMEOUT
-
-            )
+            }
 
 
 
-        response.raise_for_status()
+        response = websocket_send_request(
+            request_data
+        )
+
+
+        if response is None:
+
+
+            return {
+
+                "success": False,
+
+                "message":
+                    "No response from server."
+
+            }
 
 
 
-        return response.json()
+        return response
 
 
 
-    except requests.exceptions.ConnectionError:
+    except Exception as error:
 
 
-        return {
-
-            "status":
-                "error",
-
-            "message":
-                "Cannot connect to GeoMaka POS Server."
-
-        }
-
-
-
-    except requests.exceptions.Timeout:
+        print(
+            "API Client Error:",
+            error
+        )
 
 
         return {
 
-            "status":
-                "error",
 
-            "message":
-                "Server response timeout."
-
-        }
-
-
-
-    except requests.exceptions.RequestException as error:
-
-
-        return {
-
-            "status":
-                "error",
+            "success": False,
 
             "message":
                 str(error)
@@ -229,41 +106,28 @@ def send_request(
 
 
 
-
-
 # ==========================================================
-# Test Server Connection
+# Test Connection
 # ==========================================================
 
 def test_connection():
-
     """
-    Test if GeoMaka POS Server is reachable.
+    Test WebSocket connection.
 
     Returns:
-
-        True:
-            Server available.
-
-        False:
-            Server unavailable.
-
+        bool
     """
 
 
     try:
 
 
-        response = requests.get(
-
-            BASE_URL,
-
-            timeout=CONNECTION_TIMEOUT
-
+        from client.network.websocket_client import (
+            websocket_connection
         )
 
 
-        return response.status_code == 200
+        return websocket_connection is not None
 
 
 

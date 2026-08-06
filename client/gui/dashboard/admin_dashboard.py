@@ -2,27 +2,26 @@
 GeoMaka POS Admin Dashboard
 
 File:
-    client/gui/dashboard/admin_dashboard.py
+client/gui/dashboard/admin_dashboard.py
 
 Purpose:
-    Provide the main dashboard interface
-    for GeoMaka POS administrative users.
+Provide the main dashboard interface
+for GeoMaka POS administrative users.
 
 Responsibilities:
-    - Display admin dashboard.
-    - Display available modules.
-    - Check user permissions.
-    - Open management windows.
-    - Handle logout process.
+
+- Display admin dashboard.
+- Display available modules.
+- Check user permissions.
+- Open management windows.
+- Handle logout process.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
 import tkinter as tk
-
-
 
 
 
@@ -31,14 +30,9 @@ import tkinter as tk
 # ==========================================================
 
 from client.auth.session import (
-
     get_session_user,
-
     clear_session
-
 )
-
-
 
 
 
@@ -49,20 +43,13 @@ from client.auth.session import (
 from client.auth.permissions import (
 
     can_manage_products,
-
     can_manage_suppliers,
-
     can_manage_expenses,
-
     can_manage_reports,
-
     can_manage_settings,
-
     can_view_audit_logs
 
 )
-
-
 
 
 
@@ -71,23 +58,18 @@ from client.auth.permissions import (
 # ==========================================================
 
 from client.utils.gui_theme import (
-
     apply_theme
-
 )
 
 
 from client.utils.window_utils import (
 
     center_window,
-
     disable_resize,
-
-    show_info,
-
     focus_window,
-
-    ask_confirmation
+    ask_confirmation,
+    show_info,
+    show_error
 
 )
 
@@ -95,99 +77,81 @@ from client.utils.window_utils import (
 
 
 
-
-
 # ==========================================================
-# Admin Dashboard Window
+# Open Admin Dashboard
 # ==========================================================
 
-class AdminDashboard:
+def open_admin_dashboard(
+    parent,
+    on_logout=None
+):
+    """
+    Open Admin Dashboard.
+    """
 
 
-    def __init__(
-
-            self,
-
-            parent,
-
-            on_logout=None
-
-    ):
-
-
-        self.parent = parent
-
-        self.on_logout = on_logout
+    window = tk.Toplevel(
+        parent
+    )
 
 
 
-        self.window = tk.Toplevel(
-
-            parent
-
-        )
+    window.title(
+        "GeoMaka POS - Admin Dashboard"
+    )
 
 
 
-        self.window.title(
-
-            "GeoMaka POS - Admin Dashboard"
-
-        )
-
-
-
-        center_window(
-
-            self.window,
-
-            900,
-
-            600
-
-        )
+    center_window(
+        window,
+        900,
+        600
+    )
 
 
 
-        disable_resize(
-
-            self.window
-
-        )
+    disable_resize(
+        window
+    )
 
 
 
-        apply_theme(
-
-            self.window
-
-        )
+    apply_theme(
+        window
+    )
 
 
 
-        self.window.protocol(
+    window.protocol(
 
-            "WM_DELETE_WINDOW",
+        "WM_DELETE_WINDOW",
 
-            self.logout
+        lambda:
+            logout(
+                window,
+                on_logout
+            )
 
-        )
-
-
-
-        self.create_interface()
-
-
-
-        focus_window(
-
-            self.window
-
-        )
+    )
 
 
 
+    create_interface(
 
+        window,
+        on_logout
+
+    )
+
+
+
+    focus_window(
+        window
+    )
+
+
+
+    return window
 
 
 
@@ -197,355 +161,363 @@ class AdminDashboard:
 # Create Interface
 # ==========================================================
 
-    def create_interface(self):
+def create_interface(
+    window,
+    on_logout
+):
+    """
+    Create dashboard widgets.
+    """
 
 
-        user = get_session_user()
+    user = get_session_user()
 
 
 
+    title = tk.Label(
 
+        window,
 
-        title = tk.Label(
+        text="GeoMaka POS\nADMIN DASHBOARD",
 
-            self.window,
+        font=(
 
-            text="GeoMaka POS\nADMIN DASHBOARD",
+            "Arial",
 
-            font=(
+            22,
 
-                "Arial",
-
-                22,
-
-                "bold"
-
-            )
-
-        )
-
-
-        title.pack(
-
-            pady=25
+            "bold"
 
         )
 
+    )
 
 
+    title.pack(
 
+        pady=25
 
-        if user:
+    )
 
 
-            welcome = tk.Label(
 
-                self.window,
+    if user:
 
-                text=(
 
-                    f"Welcome: "
+        welcome = tk.Label(
 
-                    f"{user.get('first_name')} "
+            window,
 
-                    f"{user.get('last_name')}"
+            text=(
 
-                ),
+                f"Welcome: "
 
-                font=(
+                f"{user.get('first_name','')} "
 
-                    "Arial",
-
-                    12
-
-                )
-
-            )
-
-
-            welcome.pack()
-
-
-
-
-
-
-
-        button_frame = tk.Frame(
-
-            self.window
-
-        )
-
-
-        button_frame.pack(
-
-            pady=35
-
-        )
-
-
-
-        # Keep columns aligned
-
-        for column in range(3):
-
-
-            button_frame.grid_columnconfigure(
-
-                column,
-
-                weight=1
-
-            )
-
-
-
-
-
-        button_width = 18
-
-        button_height = 2
-
-
-
-
-
-        # ==================================================
-        # ROW 1
-        # ==================================================
-
-
-        self.create_button(
-
-            button_frame,
-
-            "Sales",
-
-            self.open_sales,
-
-            0,
-
-            0,
-
-            button_width,
-
-            button_height
-
-        )
-
-
-
-
-
-        self.create_button(
-
-            button_frame,
-
-            "Products",
-
-            self.open_products,
-
-            0,
-
-            1,
-
-            button_width,
-
-            button_height,
-
-            can_manage_products(user)
-
-        )
-
-
-
-
-
-        self.create_button(
-
-            button_frame,
-
-            "Suppliers",
-
-            self.open_suppliers,
-
-            0,
-
-            2,
-
-            button_width,
-
-            button_height,
-
-            can_manage_suppliers(user)
-
-        )
-
-
-
-
-
-        # ==================================================
-        # ROW 2
-        # ==================================================
-
-
-        self.create_button(
-
-            button_frame,
-
-            "Users",
-
-            self.open_users,
-
-            1,
-
-            0,
-
-            button_width,
-
-            button_height
-
-        )
-
-
-
-
-
-        self.create_button(
-
-            button_frame,
-
-            "Expenses",
-
-            self.open_expenses,
-
-            1,
-
-            1,
-
-            button_width,
-
-            button_height,
-
-            can_manage_expenses(user)
-
-        )
-
-
-
-
-
-        self.create_button(
-
-            button_frame,
-
-            "Reports",
-
-            self.open_reports,
-
-            1,
-
-            2,
-
-            button_width,
-
-            button_height,
-
-            can_manage_reports(user)
-
-        )
-
-
-
-
-
-        # ==================================================
-        # ROW 3
-        # ==================================================
-
-
-        self.create_button(
-
-            button_frame,
-
-            "Settings",
-
-            self.open_settings,
-
-            2,
-
-            0,
-
-            button_width,
-
-            button_height,
-
-            can_manage_settings(user)
-
-        )
-
-
-
-
-
-        self.create_button(
-
-            button_frame,
-
-            "Audit Logs",
-
-            self.open_audit_logs,
-
-            2,
-
-            1,
-
-            button_width,
-
-            button_height,
-
-            can_view_audit_logs(user)
-
-        )
-
-                # ==================================================
-        # LOGOUT BUTTON
-        # ==================================================
-
-        logout_button = tk.Button(
-
-            self.window,
-
-            text="LOGOUT",
-
-            width=25,
-
-            height=2,
-
-            font=(
-
-                "Arial",
-
-                11,
-
-                "bold"
+                f"{user.get('last_name','')}"
 
             ),
 
-            command=self.logout
+            font=(
+
+                "Arial",
+
+                12
+
+            )
 
         )
 
 
-        logout_button.pack(
+        welcome.pack()
 
-            pady=35
+
+
+    else:
+
+
+        show_error(
+
+            "Session Error",
+
+            "No logged in user."
 
         )
 
 
+        return
+
+
+
+
+
+    button_frame = tk.Frame(
+        window
+    )
+
+
+    button_frame.pack(
+
+        pady=35
+
+    )
+
+
+
+    for column in range(3):
+
+        button_frame.grid_columnconfigure(
+
+            column,
+
+            weight=1
+
+        )
+
+
+
+    width = 18
+
+    height = 2
+
+
+
+
+
+    # ======================================================
+    # ROW 1
+    # ======================================================
+
+
+    create_button(
+
+        button_frame,
+
+        "Sales",
+
+        open_sales,
+
+        0,
+
+        0,
+
+        width,
+
+        height
+
+    )
+
+
+
+    create_button(
+
+        button_frame,
+
+        "Products",
+
+        open_products,
+
+        0,
+
+        1,
+
+        width,
+
+        height,
+
+        can_manage_products(user)
+
+    )
+
+
+
+    create_button(
+
+        button_frame,
+
+        "Suppliers",
+
+        open_suppliers,
+
+        0,
+
+        2,
+
+        width,
+
+        height,
+
+        can_manage_suppliers(user)
+
+    )
+
+
+
+
+
+    # ======================================================
+    # ROW 2
+    # ======================================================
+
+
+    create_button(
+
+        button_frame,
+
+        "Users",
+
+        lambda:
+            open_users(window),
+
+        1,
+
+        0,
+
+        width,
+
+        height,
+
+        True
+
+    )
+
+
+
+    create_button(
+
+        button_frame,
+
+        "Expenses",
+
+        open_expenses,
+
+        1,
+
+        1,
+
+        width,
+
+        height,
+
+        can_manage_expenses(user)
+
+    )
+
+
+
+    create_button(
+
+        button_frame,
+
+        "Reports",
+
+        open_reports,
+
+        1,
+
+        2,
+
+        width,
+
+        height,
+
+        can_manage_reports(user)
+
+    )
+
+
+
+
+
+    # ======================================================
+    # ROW 3
+    # ======================================================
+
+
+    create_button(
+
+        button_frame,
+
+        "Settings",
+
+        open_settings,
+
+        2,
+
+        0,
+
+        width,
+
+        height,
+
+        can_manage_settings(user)
+
+    )
+
+
+
+    create_button(
+
+        button_frame,
+
+        "Audit Logs",
+
+        open_audit_logs,
+
+        2,
+
+        1,
+
+        width,
+
+        height,
+
+        can_view_audit_logs(user)
+
+    )
+
+
+
+
+
+    logout_button = tk.Button(
+
+        window,
+
+        text="LOGOUT",
+
+        width=25,
+
+        height=2,
+
+        font=(
+
+            "Arial",
+
+            11,
+
+            "bold"
+
+        ),
+
+        command=lambda:
+
+            logout(
+
+                window,
+
+                on_logout
+
+            )
+
+    )
+
+
+    logout_button.pack(
+
+        pady=35
+
+    )
 
 
 
@@ -557,81 +529,78 @@ class AdminDashboard:
 # Create Button
 # ==========================================================
 
-    def create_button(
+def create_button(
 
-            self,
+    parent,
 
-            parent,
+    text,
 
-            text,
+    command,
 
-            command,
+    row,
 
-            row,
+    column,
 
-            column,
+    width,
 
-            width,
+    height,
 
-            height,
+    allowed=True
 
-            allowed=True
-
-    ):
-
-
-        button = tk.Button(
-
-            parent,
-
-            text=text,
-
-            width=width,
-
-            height=height,
-
-            font=(
-
-                "Arial",
-
-                11,
-
-                "bold"
-
-            ),
-
-            command=command
-
-        )
+):
+    """
+    Create dashboard button.
+    """
 
 
+    button = tk.Button(
 
-        if not allowed:
+        parent,
 
+        text=text,
 
-            button.config(
+        width=width,
 
-                state="disabled"
+        height=height,
 
-            )
+        font=(
+
+            "Arial",
+
+            11,
+
+            "bold"
+
+        ),
+
+        command=command
+
+    )
 
 
 
-        button.grid(
+    if not allowed:
 
-            row=row,
 
-            column=column,
+        button.config(
 
-            padx=15,
-
-            pady=15
+            state="disabled"
 
         )
 
 
 
+    button.grid(
 
+        row=row,
+
+        column=column,
+
+        padx=15,
+
+        pady=15
+
+    )
 
 
 
@@ -641,45 +610,44 @@ class AdminDashboard:
 # Logout
 # ==========================================================
 
-    def logout(self):
+def logout(
+    window,
+    on_logout=None
+):
+    """
+    Logout current user.
+    """
 
 
-        result = ask_confirmation(
+    result = ask_confirmation(
 
-            "Logout",
+        "Logout",
 
-            "Are you sure you want to logout?"
+        "Are you sure you want to logout?",
 
-        )
+        window
 
-
-
-        if not result:
-
-
-            return
-
-
-
-
-
-        clear_session()
+    )
 
 
 
-        self.window.destroy()
+    if not result:
+
+        return
 
 
 
-        if self.on_logout:
-
-
-            self.on_logout()
+    clear_session()
 
 
 
+    window.destroy()
 
 
+
+    if on_logout:
+
+        on_logout()
 
 
 
@@ -689,132 +657,99 @@ class AdminDashboard:
 # Module Open Functions
 # ==========================================================
 
-    def open_sales(self):
+def open_sales():
 
+    show_info(
 
-        show_info(
+        "Sales",
 
-            "Sales",
+        "Sales module will open here."
 
-            "Sales Window will open here."
+    )
 
-        )
 
 
+def open_products():
 
+    show_info(
 
+        "Products",
 
+        "Product management will open here."
 
+    )
 
-    def open_products(self):
 
 
-        show_info(
+def open_suppliers():
 
-            "Products",
+    show_info(
 
-            "Product Management Window will open here."
+        "Suppliers",
 
-        )
+        "Supplier management will open here."
 
+    )
 
 
 
+def open_users(parent):
 
+    from client.gui.users.user_management_window import (
 
+        open_user_management_window
 
-    def open_suppliers(self):
+    )
 
 
-        show_info(
+    open_user_management_window(
+        parent
+    )
 
-            "Suppliers",
 
-            "Supplier Management Window will open here."
 
-        )
+def open_expenses():
 
+    show_info(
 
+        "Expenses",
 
+        "Expense management will open here."
 
+    )
 
 
 
-    def open_users(self):
+def open_reports():
 
+    show_info(
 
-        show_info(
+        "Reports",
 
-            "Users",
+        "Reports module will open here."
 
-            "User Management Window will open here."
+    )
 
-        )
 
 
+def open_settings():
 
+    show_info(
 
+        "Settings",
 
+        "Settings module will open here."
 
+    )
 
-    def open_expenses(self):
 
 
-        show_info(
+def open_audit_logs():
 
-            "Expenses",
+    show_info(
 
-            "Expense Management Window will open here."
+        "Audit Logs",
 
-        )
+        "Audit logs module will open here."
 
-
-
-
-
-
-
-    def open_reports(self):
-
-
-        show_info(
-
-            "Reports",
-
-            "Reports Window will open here."
-
-        )
-
-
-
-
-
-
-
-    def open_settings(self):
-
-
-        show_info(
-
-            "Settings",
-
-            "Settings Window will open here."
-
-        )
-
-
-
-
-
-
-
-    def open_audit_logs(self):
-
-
-        show_info(
-
-            "Audit Logs",
-
-            "Audit Logs Window will open here."
-
-        )
+    )

@@ -2,152 +2,197 @@
 GeoMaka POS User Service
 
 File:
-    server/modules/users/user_service.py
+server/modules/users/user_service.py
 
 Purpose:
-    Provide business logic for user management.
+Provide server-side user management
+business logic.
 
 Responsibilities:
-    - Create users.
-    - Retrieve users.
-    - Update users.
-    - Delete users.
-    - Activate users.
-    - Deactivate users.
-    - Reset passwords.
+- Create users.
+- Retrieve users.
+- Update users.
+- Reset passwords.
+- Toggle account status.
+- Delete users.
+- Apply security rules.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
+from server.database.queries import (
 
-from server.database.db import (
-    execute_query,
-    fetch_query
+    fetch_query,
+
+    execute_query
+
 )
 
 
 from server.auth.password_utils import (
+
     hash_password
+
 )
 
 
 
-
-
 # ==========================================================
-# Get All Users
+# Get Users
 # ==========================================================
 
-def get_all_users():
-
+def get_users():
     """
-    Retrieve all system users.
+    Retrieve all users.
+
+    Returns:
+        list:
+            User records.
     """
 
-    users = fetch_query(
+
+    try:
+
+
+        query = """
+
+            SELECT
+
+                user_id,
+
+                username,
+
+                role,
+
+                first_name,
+
+                last_name,
+
+                phone,
+
+                email,
+
+                must_change_password,
+
+                is_active,
+
+                last_login,
+
+                created_at
+
+            FROM users
+
+            ORDER BY username;
 
         """
 
-        SELECT
-
-            user_id,
-
-            full_name,
-
-            username,
-
-            role,
-
-            phone_number,
-
-            email,
-
-            is_active,
-
-            must_change_password,
-
-            created_at
 
 
-        FROM users
+        users = fetch_query(
 
-
-        ORDER BY full_name
-
-        """
-
-    )
-
-
-    return users
-
-
-
-
-
-# ==========================================================
-# Get User By ID
-# ==========================================================
-
-def get_user_by_id(
-        user_id
-):
-
-    """
-    Retrieve one user.
-    """
-
-    users = fetch_query(
-
-        """
-
-        SELECT
-
-            user_id,
-
-            full_name,
-
-            username,
-
-            role,
-
-            phone_number,
-
-            email,
-
-            is_active,
-
-            must_change_password,
-
-            created_at
-
-
-        FROM users
-
-
-        WHERE user_id=%s
-
-        """,
-
-        (
-
-            user_id,
+            query
 
         )
 
-    )
 
 
-    if users:
-
-        return users[0]
+        formatted_users = []
 
 
-    return None
+
+        for user in users:
 
 
+            formatted_users.append(
+
+                {
+
+                    "user_id":
+                        user["user_id"],
+
+
+                    "username":
+                        user["username"],
+
+
+                    "role":
+                        user["role"],
+
+
+                    "first_name":
+                        user["first_name"],
+
+
+                    "last_name":
+                        user["last_name"],
+
+
+                    "phone":
+                        user["phone"],
+
+
+                    "email":
+                        user["email"],
+
+
+                    "password_status":
+
+                        (
+                            "Temporary"
+
+                            if user["must_change_password"]
+
+                            else
+
+                            "Changed"
+                        ),
+
+
+                    "account_status":
+
+                        (
+                            "Active"
+
+                            if user["is_active"]
+
+                            else
+
+                            "Inactive"
+                        ),
+
+
+                    "last_login":
+                        user["last_login"],
+
+
+                    "created_date":
+                        user["created_at"]
+
+                }
+
+            )
+
+
+
+        return formatted_users
+
+
+
+    except Exception as error:
+
+
+        print(
+
+            "Get users service error:",
+
+            error
+
+        )
+
+
+        return []
 
 
 
@@ -156,111 +201,144 @@ def get_user_by_id(
 # ==========================================================
 
 def create_user(
-
-        full_name,
-
-        username,
-
-        password,
-
-        role,
-
-        phone_number,
-
-        email
-
+    username,
+    password,
+    role,
+    first_name,
+    last_name,
+    phone,
+    email
 ):
-
     """
     Create new user.
+
+    Server handles:
+    - Password hashing.
+    - Default security values.
     """
 
 
-    existing = fetch_query(
+    try:
+
+
+        password_hash = hash_password(
+
+            password
+
+        )
+
+
+
+        query = """
+
+            INSERT INTO users
+
+            (
+
+                username,
+
+                password_hash,
+
+                role,
+
+                first_name,
+
+                last_name,
+
+                phone,
+
+                email,
+
+                must_change_password,
+
+                is_active
+
+            )
+
+            VALUES
+
+            (
+
+                %s,
+
+                %s,
+
+                %s,
+
+                %s,
+
+                %s,
+
+                %s,
+
+                %s,
+
+                TRUE,
+
+                TRUE
+
+            );
 
         """
 
-        SELECT user_id
-
-        FROM users
-
-        WHERE username=%s
-
-        """,
-
-        (
-
-            username,
-
-        )
-
-    )
 
 
-    if existing:
+        execute_query(
 
-        return False, "Username already exists."
+            query,
 
+            (
 
+                username,
 
-    execute_query(
+                password_hash,
 
-        """
+                role,
 
-        INSERT INTO users
+                first_name,
 
-        (
+                last_name,
 
-            full_name,
+                phone,
 
-            username,
+                email
 
-            password_hash,
-
-            role,
-
-            phone_number,
-
-            email,
-
-            must_change_password,
-
-            is_active
+            )
 
         )
 
-        VALUES
 
-        (%s,%s,%s,%s,%s,%s,%s,%s)
 
-        """,
+        return {
 
-        (
+            "success": True,
 
-            full_name,
+            "message":
+                "User created successfully."
 
-            username,
+        }
 
-            hash_password(password),
 
-            role,
 
-            phone_number,
+    except Exception as error:
 
-            email,
 
-            True,
+        print(
 
-            True
+            "Create user service error:",
+
+            error
 
         )
 
-    )
 
+        return {
 
-    return True, "User created successfully."
+            "success": False,
 
+            "message": str(error)
 
+        }
 
 
 
@@ -269,145 +347,102 @@ def create_user(
 # ==========================================================
 
 def update_user(
-
-        user_id,
-
-        full_name,
-
-        role,
-
-        phone_number,
-
-        email
-
+    user_id,
+    role,
+    first_name,
+    last_name,
+    phone,
+    email,
+    is_active
 ):
-
     """
-    Update user information.
+    Update editable user information.
     """
 
 
-    execute_query(
+    try:
+
+
+        query = """
+
+            UPDATE users
+
+            SET
+
+                role = %s,
+
+                first_name = %s,
+
+                last_name = %s,
+
+                phone = %s,
+
+                email = %s,
+
+                is_active = %s
+
+            WHERE user_id = %s;
 
         """
 
-        UPDATE users
-
-        SET
-
-            full_name=%s,
-
-            role=%s,
-
-            phone_number=%s,
-
-            email=%s
 
 
-        WHERE user_id=%s
+        execute_query(
 
-        """,
+            query,
 
-        (
+            (
 
-            full_name,
+                role,
 
-            role,
+                first_name,
 
-            phone_number,
+                last_name,
 
-            email,
+                phone,
 
-            user_id
+                email,
+
+                is_active,
+
+                user_id
+
+            )
 
         )
 
-    )
 
 
-    return True, "User updated successfully."
+        return {
+
+            "success": True,
+
+            "message":
+                "User updated successfully."
+
+        }
 
 
 
+    except Exception as error:
 
 
-# ==========================================================
-# Activate User
-# ==========================================================
+        print(
 
-def activate_user(
-        user_id
-):
+            "Update user service error:",
 
-    """
-    Activate user account.
-    """
-
-
-    execute_query(
-
-        """
-
-        UPDATE users
-
-        SET is_active=TRUE
-
-        WHERE user_id=%s
-
-        """,
-
-        (
-
-            user_id,
+            error
 
         )
 
-    )
 
+        return {
 
-    return True, "User activated."
+            "success": False,
 
+            "message": str(error)
 
-
-
-
-# ==========================================================
-# Deactivate User
-# ==========================================================
-
-def deactivate_user(
-        user_id
-):
-
-    """
-    Deactivate user account.
-    """
-
-
-    execute_query(
-
-        """
-
-        UPDATE users
-
-        SET is_active=FALSE
-
-        WHERE user_id=%s
-
-        """,
-
-        (
-
-            user_id,
-
-        )
-
-    )
-
-
-    return True, "User deactivated."
-
-
+        }
 
 
 
@@ -416,53 +451,170 @@ def deactivate_user(
 # ==========================================================
 
 def reset_password(
-
-        user_id,
-
-        new_password
-
+    user_id,
+    new_password
 ):
-
     """
     Reset user password.
+
+    Updates:
+    - password_hash
+    - must_change_password
+    - last_password_change
     """
 
 
-    execute_query(
-
-        """
-
-        UPDATE users
-
-        SET
-
-            password_hash=%s,
-
-            must_change_password=TRUE
+    try:
 
 
-        WHERE user_id=%s
+        password_hash = hash_password(
 
-        """,
-
-        (
-
-            hash_password(
-
-                new_password
-
-            ),
-
-            user_id
+            new_password
 
         )
 
-    )
 
 
-    return True, "Password reset successfully."
+        query = """
+
+            UPDATE users
+
+            SET
+
+                password_hash = %s,
+
+                must_change_password = TRUE,
+
+                last_password_change = CURRENT_TIMESTAMP
+
+            WHERE user_id = %s;
+
+        """
 
 
+
+        execute_query(
+
+            query,
+
+            (
+
+                password_hash,
+
+                user_id
+
+            )
+
+        )
+
+
+
+        return {
+
+            "success": True,
+
+            "message":
+                "Password reset successfully."
+
+        }
+
+
+
+    except Exception as error:
+
+
+        print(
+
+            "Reset password service error:",
+
+            error
+
+        )
+
+
+        return {
+
+            "success": False,
+
+            "message": str(error)
+
+        }
+
+
+
+# ==========================================================
+# Toggle User Status
+# ==========================================================
+
+def toggle_user_status(
+    user_id
+):
+    """
+    Activate or deactivate user.
+    """
+
+
+    try:
+
+
+        query = """
+
+            UPDATE users
+
+            SET
+
+                is_active = NOT is_active
+
+            WHERE user_id = %s;
+
+        """
+
+
+
+        execute_query(
+
+            query,
+
+            (
+
+                user_id,
+
+            )
+
+        )
+
+
+
+        return {
+
+            "success": True,
+
+            "message":
+                "User status updated."
+
+        }
+
+
+
+    except Exception as error:
+
+
+        print(
+
+            "Toggle status service error:",
+
+            error
+
+        )
+
+
+        return {
+
+            "success": False,
+
+            "message": str(error)
+
+        }
 
 
 
@@ -471,31 +623,72 @@ def reset_password(
 # ==========================================================
 
 def delete_user(
-        user_id
+    user_id
 ):
-
     """
     Delete user.
+
+    Note:
+    Later this can be changed to
+    soft-delete if audit history
+    is required.
     """
 
 
-    execute_query(
+    try:
+
+
+        query = """
+
+            DELETE FROM users
+
+            WHERE user_id = %s;
 
         """
 
-        DELETE FROM users
 
-        WHERE user_id=%s
 
-        """,
+        execute_query(
 
-        (
+            query,
 
-            user_id,
+            (
+
+                user_id,
+
+            )
 
         )
 
-    )
 
 
-    return True, "User deleted."
+        return {
+
+            "success": True,
+
+            "message":
+                "User deleted successfully."
+
+        }
+
+
+
+    except Exception as error:
+
+
+        print(
+
+            "Delete user service error:",
+
+            error
+
+        )
+
+
+        return {
+
+            "success": False,
+
+            "message": str(error)
+
+        }

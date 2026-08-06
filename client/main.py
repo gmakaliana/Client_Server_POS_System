@@ -2,30 +2,27 @@
 GeoMaka POS Client Application
 
 File:
-    client/main.py
+client/main.py
 
 Purpose:
-    Main entry point for GeoMaka POS Client.
+Main entry point for GeoMaka POS Client.
 
 Responsibilities:
-    - Start client application.
-    - Load client configuration.
-    - Prepare client environment.
-    - Start WebSocket communication.
-    - Start Login GUI.
+
+- Start client application.
+- Load client configuration.
+- Prepare client environment.
+- Start WebSocket communication.
+- Start Login GUI.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
 import os
-
 import sys
-
 import tkinter as tk
-
-
 
 
 
@@ -48,23 +45,15 @@ if BASE_DIR not in sys.path:
 
 
 
-
-
 # ==========================================================
 # Import Configuration
 # ==========================================================
 
 from client.config import (
-
     CLIENT_NAME,
-
     CLIENT_VERSION,
-
     get_server_address
-
 )
-
-
 
 
 
@@ -73,12 +62,8 @@ from client.config import (
 # ==========================================================
 
 from client.utils.app_paths import (
-
     initialize_client_directories
-
 )
-
-
 
 
 
@@ -87,33 +72,52 @@ from client.utils.app_paths import (
 # ==========================================================
 
 from client.network.websocket_client import (
-
-    connect_websocket
-
+    connect_websocket,
+    is_websocket_connected
 )
 
 
 from client.network.request_manager import (
-
-    RequestManager
-
+    send_request
 )
 
 
 
-
-
 # ==========================================================
-# Import GUI
+# Import Login GUI
 # ==========================================================
 
 from client.gui.login_window import (
-
-    LoginWindow
-
+    open_login_window
 )
 
 
+
+
+# ==========================================================
+# Connection Wrapper
+# ==========================================================
+
+class ClientConnection:
+    """
+    Bridge between GUI and WebSocket communication.
+    """
+
+    def send_request(
+        self,
+        data
+    ):
+
+        return send_request(
+            data
+        )
+
+
+    def is_connected(
+        self
+    ):
+
+        return is_websocket_connected()
 
 
 
@@ -125,44 +129,24 @@ from client.gui.login_window import (
 
 def load_client_configuration():
 
-    """
-    Load client configuration.
-
-    Returns:
-        dict
-    """
-
-
     host, port = get_server_address()
-
 
 
     return {
 
-
         "client_name":
-
             CLIENT_NAME,
 
-
         "version":
-
             CLIENT_VERSION,
 
-
         "server_host":
-
             host,
 
-
         "server_port":
-
             port
 
     }
-
-
-
 
 
 
@@ -174,37 +158,27 @@ def load_client_configuration():
 
 def initialize_client():
 
-    """
-    Prepare client environment.
-    """
-
-
     print()
 
     print(
         "=" * 50
     )
 
-
     print(
         CLIENT_NAME
     )
-
 
     print(
         "Version:",
         CLIENT_VERSION
     )
 
-
     print(
         "=" * 50
     )
 
 
-
     initialize_client_directories()
-
 
 
     print(
@@ -215,32 +189,21 @@ def initialize_client():
 
 
 
-
-
-
 # ==========================================================
-# Initialize WebSocket Network
+# Initialize Network
 # ==========================================================
 
 def initialize_network():
-
-    """
-    Initialize WebSocket communication.
-    """
-
 
     print(
         "Connecting to GeoMaka POS Server..."
     )
 
 
-
-    websocket_started = connect_websocket()
-
+    started = connect_websocket()
 
 
-    if websocket_started:
-
+    if started:
 
         print(
             "WebSocket connection started."
@@ -249,11 +212,9 @@ def initialize_network():
 
     else:
 
-
         print(
             "WebSocket connection failed."
         )
-
 
         return False
 
@@ -265,29 +226,19 @@ def initialize_network():
 
 
 
-
-
-
 # ==========================================================
 # Start Login Window
 # ==========================================================
 
 def start_login():
 
-    """
-    Start GeoMaka POS login interface.
-    """
-
-
     root = tk.Tk()
 
 
-
-    connection = RequestManager()
-
+    connection = ClientConnection()
 
 
-    LoginWindow(
+    open_login_window(
 
         root,
 
@@ -296,12 +247,7 @@ def start_login():
     )
 
 
-
     root.mainloop()
-
-
-
-
 
 
 
@@ -313,17 +259,10 @@ def start_login():
 
 def start_application():
 
-    """
-    Main startup sequence.
-    """
-
-
     configuration = load_client_configuration()
 
 
-
     initialize_client()
-
 
 
     print(
@@ -337,19 +276,13 @@ def start_application():
 
 
 
-
-
     if not initialize_network():
-
 
         print(
             "GeoMaka POS Client stopped."
         )
 
-
         return
-
-
 
 
 
@@ -358,10 +291,7 @@ def start_application():
     )
 
 
-
     start_login()
-
-
 
 
 
@@ -372,6 +302,5 @@ def start_application():
 # ==========================================================
 
 if __name__ == "__main__":
-
 
     start_application()

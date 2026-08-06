@@ -2,20 +2,21 @@
 GeoMaka POS WebSocket Client
 
 File:
-    client/network/websocket_client.py
+client/network/websocket_client.py
 
 Purpose:
-    Provide real-time communication
-    between GeoMaka POS Client and Server.
+Provide real-time communication
+between GeoMaka POS Client and Server.
 
 Responsibilities:
-    - Connect to WebSocket server.
-    - Send requests.
-    - Receive server responses.
-    - Manage WebSocket connection.
+
+- Connect to WebSocket server.
+- Send actions.
+- Receive responses.
+- Manage connection state.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
@@ -23,12 +24,8 @@ import websocket
 import json
 import threading
 import queue
+import time
 
-
-
-# ==========================================================
-# Import Client Configuration
-# ==========================================================
 
 from client.config import (
     get_websocket_url
@@ -36,17 +33,13 @@ from client.config import (
 
 
 
-
-
 # ==========================================================
 # WebSocket Object
 # ==========================================================
 
-ws = None
-
+websocket_connection = None
 
 CONNECTED = False
-
 
 connection_lock = threading.Lock()
 
@@ -60,8 +53,6 @@ response_queue = queue.Queue()
 
 
 
-
-
 # ==========================================================
 # Current WebSocket URL
 # ==========================================================
@@ -70,17 +61,14 @@ WEBSOCKET_URL = get_websocket_url()
 
 
 
-
-
 # ==========================================================
-# Update WebSocket Server Address
+# Update Server Address
 # ==========================================================
 
 def set_websocket_address(
         host,
         port=8000
 ):
-
     """
     Update WebSocket server address.
     """
@@ -97,10 +85,8 @@ def set_websocket_address(
 
 
 
-
-
 # ==========================================================
-# Get Current WebSocket URL
+# Get Current URL
 # ==========================================================
 
 def get_current_websocket_url():
@@ -109,24 +95,18 @@ def get_current_websocket_url():
 
 
 
-
-
 # ==========================================================
 # Connect WebSocket
 # ==========================================================
 
-def connect_websocket(
-        on_message=None
-):
+def connect_websocket():
 
     """
-    Connect to GeoMaka POS WebSocket Server.
+    Start WebSocket connection.
     """
 
 
-    global ws
-    global CONNECTED
-
+    global websocket_connection
 
 
     with connection_lock:
@@ -141,17 +121,11 @@ def connect_websocket(
         try:
 
 
-            ws = websocket.WebSocketApp(
+            websocket_connection = websocket.WebSocketApp(
 
                 WEBSOCKET_URL,
 
-                on_message=(
-
-                    on_message
-                    if on_message
-                    else default_message_handler
-
-                ),
+                on_message=default_message_handler,
 
                 on_open=on_open,
 
@@ -162,10 +136,9 @@ def connect_websocket(
             )
 
 
-
             thread = threading.Thread(
 
-                target=ws.run_forever,
+                target=websocket_connection.run_forever,
 
                 daemon=True
 
@@ -173,6 +146,26 @@ def connect_websocket(
 
 
             thread.start()
+
+
+
+            # Wait for connection
+
+            timeout = 5
+
+            start = time.time()
+
+
+
+            while not CONNECTED:
+
+
+                if time.time() - start > timeout:
+
+                    return False
+
+
+                time.sleep(0.1)
 
 
 
@@ -184,7 +177,7 @@ def connect_websocket(
 
 
             print(
-                "WebSocket connection failed:",
+                "Connection error:",
                 error
             )
 
@@ -193,10 +186,8 @@ def connect_websocket(
 
 
 
-
-
 # ==========================================================
-# WebSocket Open
+# Connection Open
 # ==========================================================
 
 def on_open(ws):
@@ -213,21 +204,14 @@ def on_open(ws):
 
 
 
-
-
 # ==========================================================
-# Receive Messages
+# Receive Response
 # ==========================================================
 
 def default_message_handler(
         ws,
         message
 ):
-
-    """
-    Handle incoming server responses.
-    """
-
 
     try:
 
@@ -242,25 +226,16 @@ def default_message_handler(
         )
 
 
-        print(
-            "Server Response:",
-            data
-        )
-
-
-
-    except Exception:
+    except Exception as error:
 
 
         response_queue.put(
 
             {
 
-                "status":
-                    "error",
+                "success": False,
 
-                "message":
-                    message
+                "message": str(error)
 
             }
 
@@ -268,10 +243,8 @@ def default_message_handler(
 
 
 
-
-
 # ==========================================================
-# WebSocket Error
+# Error
 # ==========================================================
 
 def on_error(
@@ -280,22 +253,20 @@ def on_error(
 ):
 
     print(
-        "WebSocket Error:",
+        "WebSocket error:",
         error
     )
 
 
 
-
-
 # ==========================================================
-# WebSocket Close
+# Close
 # ==========================================================
 
 def on_close(
         ws,
-        close_status_code,
-        close_msg
+        code,
+        message
 ):
 
     global CONNECTED
@@ -310,8 +281,6 @@ def on_close(
 
 
 
-
-
 # ==========================================================
 # Send Request
 # ==========================================================
@@ -323,21 +292,16 @@ def send_request(
 
     """
     Send request and wait for response.
-
-    Returns:
-        dict
     """
 
 
-    if not ws or not CONNECTED:
+    if not websocket_connection or not CONNECTED:
 
 
         return {
 
 
-            "status":
-                "error",
-
+            "success": False,
 
             "message":
                 "WebSocket not connected."
@@ -349,12 +313,11 @@ def send_request(
     try:
 
 
-        ws.send(
+        websocket_connection.send(
 
             json.dumps(data)
 
         )
-
 
 
         response = response_queue.get(
@@ -362,7 +325,6 @@ def send_request(
             timeout=timeout
 
         )
-
 
 
         return response
@@ -375,12 +337,10 @@ def send_request(
         return {
 
 
-            "status":
-                "error",
-
+            "success": False,
 
             "message":
-                "Server response timeout."
+                "Server timeout."
 
         }
 
@@ -392,31 +352,22 @@ def send_request(
         return {
 
 
-            "status":
-                "error",
+            "success": False,
 
-
-            "message":
-                str(error)
+            "message": str(error)
 
         }
 
 
 
-
-
 # ==========================================================
-# Send Message
+# Send Without Waiting
 # ==========================================================
 
 def send_message(data):
 
-    """
-    Send message without waiting.
-    """
 
-
-    if not ws or not CONNECTED:
+    if not websocket_connection or not CONNECTED:
 
         return False
 
@@ -425,7 +376,7 @@ def send_message(data):
     try:
 
 
-        ws.send(
+        websocket_connection.send(
 
             json.dumps(data)
 
@@ -436,18 +387,10 @@ def send_message(data):
 
 
 
-    except Exception as error:
-
-
-        print(
-            "WebSocket send failed:",
-            error
-        )
+    except Exception:
 
 
         return False
-
-
 
 
 
@@ -458,21 +401,19 @@ def send_message(data):
 def disconnect_websocket():
 
 
-    global ws
+    global websocket_connection
     global CONNECTED
 
 
     try:
 
 
-        if ws:
+        if websocket_connection:
 
-            ws.close()
-
+            websocket_connection.close()
 
 
     except Exception:
-
 
         pass
 
@@ -482,10 +423,8 @@ def disconnect_websocket():
 
 
 
-
-
 # ==========================================================
-# Connection Status
+# Check Status
 # ==========================================================
 
 def is_websocket_connected():
