@@ -13,6 +13,7 @@ Responsibilities:
 - Display cashier dashboard.
 - Display logged-in user information.
 - Open sales module.
+- Check session status.
 - Handle logout process.
 - Manage dashboard lifecycle.
 
@@ -23,8 +24,6 @@ GeoMaka Technologies
 
 import tkinter as tk
 
-from tkinter import messagebox
-
 
 
 # ==========================================================
@@ -32,8 +31,35 @@ from tkinter import messagebox
 # ==========================================================
 
 from client.auth.session import (
+
     get_session_user,
+
     clear_session
+
+)
+
+
+
+# ==========================================================
+# Import Permissions
+# ==========================================================
+
+from client.auth.permissions import (
+
+    can_manage_sales
+
+)
+
+
+
+# ==========================================================
+# Import Network
+# ==========================================================
+
+from client.network.request_manager import (
+
+    send_logout_request
+
 )
 
 
@@ -43,13 +69,26 @@ from client.auth.session import (
 # ==========================================================
 
 from client.utils.gui_theme import (
+
     apply_theme
+
 )
 
+
 from client.utils.window_utils import (
+
     center_window,
+
     disable_resize,
-    focus_window
+
+    focus_window,
+
+    ask_confirmation,
+
+    show_info,
+
+    show_error
+
 )
 
 
@@ -64,16 +103,6 @@ def open_cashier_dashboard(
 ):
     """
     Open cashier dashboard.
-
-    Args:
-        parent:
-            Login window.
-
-        on_logout:
-            Function called after logout.
-
-    Returns:
-        Dashboard window.
     """
 
 
@@ -88,9 +117,13 @@ def open_cashier_dashboard(
 
 
     center_window(
+
         window,
+
         800,
+
         550
+
     )
 
 
@@ -110,13 +143,14 @@ def open_cashier_dashboard(
         "WM_DELETE_WINDOW",
 
         lambda:
-        logout(
 
-            window,
+            logout(
 
-            on_logout
+                window,
 
-        )
+                on_logout
+
+            )
 
     )
 
@@ -131,14 +165,13 @@ def open_cashier_dashboard(
     )
 
 
+
     focus_window(
         window
     )
 
 
     return window
-
-
 
 
 
@@ -156,6 +189,22 @@ def create_interface(
 
 
     user = get_session_user()
+
+
+
+    if not user:
+
+
+        show_error(
+
+            "Session Error",
+
+            "No logged-in user."
+
+        )
+
+
+        return
 
 
 
@@ -179,88 +228,76 @@ def create_interface(
 
 
     header.pack(
-
         pady=25
-
     )
 
 
 
-    if user:
+    welcome = tk.Label(
 
+        window,
 
-        welcome = tk.Label(
+        text=(
 
-            window,
+            f"Welcome: "
 
-            text=(
+            f"{user.get('first_name','')} "
 
-                f"Welcome: "
+            f"{user.get('last_name','')}"
 
-                f"{user.get('first_name')} "
+        ),
 
-                f"{user.get('last_name')}"
+        font=(
 
-            ),
+            "Arial",
 
-            font=(
-
-                "Arial",
-
-                12
-
-            )
+            12
 
         )
 
-
-        welcome.pack()
-
+    )
 
 
-        role = tk.Label(
-
-            window,
-
-            text=(
-
-                f"Role: "
-
-                f"{user.get('role')}"
-
-            ),
-
-            font=(
-
-                "Arial",
-
-                11
-
-            )
-
-        )
+    welcome.pack()
 
 
-        role.pack(
 
-            pady=10
+    role = tk.Label(
+
+        window,
+
+        text=(
+
+            f"Role: "
+
+            f"{user.get('role','')}"
+
+        ),
+
+        font=(
+
+            "Arial",
+
+            11
 
         )
 
+    )
+
+
+    role.pack(
+        pady=10
+    )
 
 
 
     button_frame = tk.Frame(
-
         window
-
     )
 
 
     button_frame.pack(
-
-        pady=30
-
+        pady=35
     )
 
 
@@ -271,7 +308,9 @@ def create_interface(
 
         "Sales",
 
-        open_sales
+        open_sales,
+
+        can_manage_sales(user)
 
     )
 
@@ -284,17 +323,16 @@ def create_interface(
         "Logout",
 
         lambda:
-        logout(
 
-            window,
+            logout(
 
-            on_logout
+                window,
 
-        )
+                on_logout
+
+            )
 
     )
-
-
 
 
 
@@ -305,7 +343,8 @@ def create_interface(
 def create_button(
     parent,
     text,
-    command
+    command,
+    allowed=True
 ):
     """
     Create dashboard button.
@@ -337,13 +376,20 @@ def create_button(
     )
 
 
+
+    if not allowed:
+
+        button.config(
+
+            state="disabled"
+
+        )
+
+
+
     button.pack(
-
         pady=8
-
     )
-
-
 
 
 
@@ -354,21 +400,16 @@ def create_button(
 def open_sales():
     """
     Open sales module.
-
-    Sales module will be connected
-    during sales development phase.
     """
 
 
-    messagebox.showinfo(
+    show_info(
 
         "Sales",
 
         "Sales module will open here."
 
     )
-
-
 
 
 
@@ -385,18 +426,39 @@ def logout(
     """
 
 
-    result = messagebox.askyesno(
+    result = ask_confirmation(
 
         "Logout",
 
-        "Are you sure you want to logout?"
+        "Are you sure you want to logout?",
+
+        window
 
     )
+
 
 
     if not result:
 
         return
+
+
+
+    try:
+
+        send_logout_request()
+
+
+    except Exception as error:
+
+
+        print(
+
+            "Logout request error:",
+
+            error
+
+        )
 
 
 

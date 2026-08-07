@@ -9,13 +9,14 @@ Provide server-side user management
 business logic.
 
 Responsibilities:
+
 - Create users.
 - Retrieve users.
+- Retrieve single user.
 - Update users.
 - Reset passwords.
 - Toggle account status.
 - Delete users.
-- Apply security rules.
 
 Company:
 GeoMaka Technologies
@@ -40,16 +41,12 @@ from server.auth.password_utils import (
 
 
 # ==========================================================
-# Get Users
+# Get All Users
 # ==========================================================
 
 def get_users():
     """
     Retrieve all users.
-
-    Returns:
-        list:
-            User records.
     """
 
 
@@ -89,17 +86,12 @@ def get_users():
         """
 
 
-
         users = fetch_query(
-
             query
-
         )
 
 
-
         formatted_users = []
-
 
 
         for user in users:
@@ -175,7 +167,6 @@ def get_users():
             )
 
 
-
         return formatted_users
 
 
@@ -184,15 +175,86 @@ def get_users():
 
 
         print(
-
-            "Get users service error:",
-
+            "Get users error:",
             error
-
         )
 
 
         return []
+
+
+
+# ==========================================================
+# Get Single User
+# ==========================================================
+
+def get_user_by_id(
+    user_id
+):
+    """
+    Retrieve one user.
+    """
+
+
+    try:
+
+
+        users = fetch_query(
+
+            """
+
+            SELECT
+
+                user_id,
+
+                username,
+
+                role,
+
+                first_name,
+
+                last_name,
+
+                phone,
+
+                email,
+
+                is_active
+
+            FROM users
+
+            WHERE user_id = %s
+
+            LIMIT 1
+
+            """,
+
+            (
+                user_id,
+            )
+
+        )
+
+
+        if users:
+
+            return users[0]
+
+
+        return None
+
+
+
+    except Exception as error:
+
+
+        print(
+            "Get user by id error:",
+            error
+        )
+
+
+        return None
 
 
 
@@ -206,15 +268,11 @@ def create_user(
     role,
     first_name,
     last_name,
-    phone,
-    email
+    phone=None,
+    email=None
 ):
     """
     Create new user.
-
-    Server handles:
-    - Password hashing.
-    - Default security values.
     """
 
 
@@ -222,14 +280,13 @@ def create_user(
 
 
         password_hash = hash_password(
-
             password
-
         )
 
 
+        execute_query(
 
-        query = """
+            """
 
             INSERT INTO users
 
@@ -259,33 +316,15 @@ def create_user(
 
             (
 
-                %s,
-
-                %s,
-
-                %s,
-
-                %s,
-
-                %s,
-
-                %s,
-
-                %s,
+                %s,%s,%s,%s,%s,%s,%s,
 
                 TRUE,
 
                 TRUE
 
-            );
+            )
 
-        """
-
-
-
-        execute_query(
-
-            query,
+            """,
 
             (
 
@@ -308,7 +347,6 @@ def create_user(
         )
 
 
-
         return {
 
             "success": True,
@@ -324,11 +362,8 @@ def create_user(
 
 
         print(
-
-            "Create user service error:",
-
+            "Create user error:",
             error
-
         )
 
 
@@ -336,7 +371,8 @@ def create_user(
 
             "success": False,
 
-            "message": str(error)
+            "message":
+                str(error)
 
         }
 
@@ -356,14 +392,35 @@ def update_user(
     is_active
 ):
     """
-    Update editable user information.
+    Update user information.
     """
 
 
     try:
 
 
-        query = """
+        existing = get_user_by_id(
+            user_id
+        )
+
+
+        if not existing:
+
+
+            return {
+
+                "success": False,
+
+                "message":
+                    "User not found."
+
+            }
+
+
+
+        execute_query(
+
+            """
 
             UPDATE users
 
@@ -381,15 +438,9 @@ def update_user(
 
                 is_active = %s
 
-            WHERE user_id = %s;
+            WHERE user_id = %s
 
-        """
-
-
-
-        execute_query(
-
-            query,
+            """,
 
             (
 
@@ -412,7 +463,6 @@ def update_user(
         )
 
 
-
         return {
 
             "success": True,
@@ -428,11 +478,8 @@ def update_user(
 
 
         print(
-
-            "Update user service error:",
-
+            "Update user error:",
             error
-
         )
 
 
@@ -440,7 +487,8 @@ def update_user(
 
             "success": False,
 
-            "message": str(error)
+            "message":
+                str(error)
 
         }
 
@@ -456,26 +504,34 @@ def reset_password(
 ):
     """
     Reset user password.
-
-    Updates:
-    - password_hash
-    - must_change_password
-    - last_password_change
     """
 
 
     try:
 
 
+        if not get_user_by_id(user_id):
+
+
+            return {
+
+                "success": False,
+
+                "message":
+                    "User not found."
+
+            }
+
+
+
         password_hash = hash_password(
-
             new_password
-
         )
 
 
+        execute_query(
 
-        query = """
+            """
 
             UPDATE users
 
@@ -485,17 +541,12 @@ def reset_password(
 
                 must_change_password = TRUE,
 
-                last_password_change = CURRENT_TIMESTAMP
+                last_password_change =
+                    CURRENT_TIMESTAMP
 
-            WHERE user_id = %s;
+            WHERE user_id = %s
 
-        """
-
-
-
-        execute_query(
-
-            query,
+            """,
 
             (
 
@@ -506,7 +557,6 @@ def reset_password(
             )
 
         )
-
 
 
         return {
@@ -524,11 +574,8 @@ def reset_password(
 
 
         print(
-
-            "Reset password service error:",
-
+            "Reset password error:",
             error
-
         )
 
 
@@ -536,7 +583,8 @@ def reset_password(
 
             "success": False,
 
-            "message": str(error)
+            "message":
+                str(error)
 
         }
 
@@ -550,14 +598,30 @@ def toggle_user_status(
     user_id
 ):
     """
-    Activate or deactivate user.
+    Activate/deactivate user.
     """
 
 
     try:
 
 
-        query = """
+        if not get_user_by_id(user_id):
+
+
+            return {
+
+                "success": False,
+
+                "message":
+                    "User not found."
+
+            }
+
+
+
+        execute_query(
+
+            """
 
             UPDATE users
 
@@ -565,24 +629,15 @@ def toggle_user_status(
 
                 is_active = NOT is_active
 
-            WHERE user_id = %s;
+            WHERE user_id = %s
 
-        """
-
-
-
-        execute_query(
-
-            query,
+            """,
 
             (
-
                 user_id,
-
             )
 
         )
-
 
 
         return {
@@ -600,11 +655,8 @@ def toggle_user_status(
 
 
         print(
-
-            "Toggle status service error:",
-
+            "Toggle status error:",
             error
-
         )
 
 
@@ -612,7 +664,8 @@ def toggle_user_status(
 
             "success": False,
 
-            "message": str(error)
+            "message":
+                str(error)
 
         }
 
@@ -626,31 +679,36 @@ def delete_user(
     user_id
 ):
     """
-    Delete user.
-
-    Note:
-    Later this can be changed to
-    soft-delete if audit history
-    is required.
+    Delete user permanently.
     """
 
 
     try:
 
 
-        query = """
+        if not get_user_by_id(user_id):
 
-            DELETE FROM users
 
-            WHERE user_id = %s;
+            return {
 
-        """
+                "success": False,
+
+                "message":
+                    "User not found."
+
+            }
 
 
 
         execute_query(
 
-            query,
+            """
+
+            DELETE FROM users
+
+            WHERE user_id = %s
+
+            """,
 
             (
 
@@ -659,7 +717,6 @@ def delete_user(
             )
 
         )
-
 
 
         return {
@@ -677,11 +734,8 @@ def delete_user(
 
 
         print(
-
-            "Delete user service error:",
-
+            "Delete user error:",
             error
-
         )
 
 
@@ -689,6 +743,7 @@ def delete_user(
 
             "success": False,
 
-            "message": str(error)
+            "message":
+                str(error)
 
         }

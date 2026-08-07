@@ -8,10 +8,12 @@ Purpose:
 Handle user logout from the client application.
 
 Responsibilities:
+
 - Notify server about logout.
 - Clear client session.
 - Provide logout status.
 - Handle forced logout.
+- Maintain client authentication state.
 
 Company:
 GeoMaka Technologies
@@ -36,16 +38,19 @@ def logout_user(
     Logout current user.
 
     Args:
+
         server_connection:
-            Optional client network connection.
+            Optional network connection.
 
     Returns:
+
         bool:
             True if logout completed.
     """
 
 
     try:
+
 
         current_user = get_session_user()
 
@@ -56,39 +61,64 @@ def logout_user(
         # ==================================================
 
         if (
+
             server_connection
-            and current_user
+
+            and
+
+            current_user
+
         ):
+
 
             try:
 
-                server_connection.send_request(
+
+                response = server_connection.send_request(
 
                     {
 
-                        "action": "logout",
-
-                        "user_id":
-                            current_user.get(
-                                "user_id"
-                            )
+                        "action":
+                            "logout"
 
                     }
 
                 )
 
 
+
+                if response:
+
+
+                    if not response.get(
+                        "success",
+                        False
+                    ):
+
+
+                        print(
+
+                            "Server logout rejected."
+
+                        )
+
+
+
             except Exception as error:
 
+
                 print(
+
                     "Server logout notification failed:",
+
                     error
+
                 )
 
 
 
         # ==================================================
-        # Clear Local Session
+        # Clear Client Session
         # ==================================================
 
         clear_session()
@@ -101,15 +131,17 @@ def logout_user(
 
     except Exception as error:
 
+
         print(
+
             "Logout error:",
+
             error
+
         )
 
 
         return False
-
-
 
 
 
@@ -124,8 +156,8 @@ def force_logout():
     Used when:
 
     - Server connection lost.
-    - Application closes unexpectedly.
     - Session expires.
+    - Application closes unexpectedly.
     """
 
 

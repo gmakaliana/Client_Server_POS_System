@@ -9,6 +9,7 @@ Provide user login interface
 for GeoMaka POS Client.
 
 Responsibilities:
+
 - Authenticate users.
 - Check server connection.
 - Handle first login password change.
@@ -25,12 +26,13 @@ import tkinter as tk
 
 
 # ==========================================================
-# Import Authentication
+# Authentication
 # ==========================================================
 
 from client.auth.login import (
     login_user
 )
+
 
 from client.auth.session import (
     get_session_user
@@ -39,7 +41,7 @@ from client.auth.session import (
 
 
 # ==========================================================
-# Import Password Change
+# Password Change
 # ==========================================================
 
 from client.gui.change_password_window import (
@@ -49,12 +51,13 @@ from client.gui.change_password_window import (
 
 
 # ==========================================================
-# Import Function-Based Dashboards
+# Dashboards
 # ==========================================================
 
 from client.gui.dashboard.admin_dashboard import (
     open_admin_dashboard
 )
+
 
 from client.gui.dashboard.cashier_dashboard import (
     open_cashier_dashboard
@@ -63,12 +66,13 @@ from client.gui.dashboard.cashier_dashboard import (
 
 
 # ==========================================================
-# Import Utilities
+# Utilities
 # ==========================================================
 
 from client.utils.gui_theme import (
     apply_theme
 )
+
 
 from client.utils.window_utils import (
     center_window,
@@ -78,6 +82,7 @@ from client.utils.window_utils import (
     show_error,
     ask_confirmation
 )
+
 
 from client.utils.validation import (
     is_required
@@ -94,7 +99,7 @@ def open_login_window(
     server_connection
 ):
     """
-    Create and display login window.
+    Create login window.
     """
 
 
@@ -114,19 +119,13 @@ def open_login_window(
 
 
 
-
-
 # ==========================================================
-# Create Window Widgets
+# Create Widgets
 # ==========================================================
 
 def create_widgets(
     window
 ):
-    """
-    Create login interface.
-    """
-
 
     window.title(
         "GeoMaka POS Login"
@@ -153,7 +152,7 @@ def create_widgets(
     window.protocol(
         "WM_DELETE_WINDOW",
         lambda:
-        close_login(window)
+            close_login(window)
     )
 
 
@@ -165,13 +164,9 @@ def create_widgets(
         text="GeoMaka POS",
 
         font=(
-
             "Arial",
-
             20,
-
             "bold"
-
         )
 
     ).pack(
@@ -181,11 +176,8 @@ def create_widgets(
 
 
     tk.Label(
-
         window,
-
         text="Username"
-
     ).pack()
 
 
@@ -200,11 +192,8 @@ def create_widgets(
 
 
     tk.Label(
-
         window,
-
         text="Password"
-
     ).pack(
         pady=(10,0)
     )
@@ -233,7 +222,7 @@ def create_widgets(
         width=15,
 
         command=lambda:
-        login(window)
+            login(window)
 
     )
 
@@ -248,29 +237,6 @@ def create_widgets(
 
 
 
-    window.bind(
-
-        "<Return>",
-
-        lambda event:
-        login(window)
-
-    )
-
-
-    window.bind(
-
-        "<Escape>",
-
-        lambda event:
-        close_login(window)
-
-    )
-
-
-
-
-
 # ==========================================================
 # Login Action
 # ==========================================================
@@ -278,62 +244,36 @@ def create_widgets(
 def login(
     window
 ):
-    """
-    Authenticate user.
-    """
 
 
     username = (
-
         window.username_entry
         .get()
         .strip()
-
     )
 
 
     password = (
-
         window.password_entry
         .get()
-
     )
 
 
 
-    if (
-
-        not is_required(username)
-
-        or
-
-        not is_required(password)
-
-    ):
+    if not is_required(username) or not is_required(password):
 
         show_warning(
-
             "Login",
-
-            "Please enter username and password."
-
+            "Enter username and password."
         )
 
         return
 
 
 
-
-    # ======================================================
-    # Check Server Connection
-    # ======================================================
-
     if hasattr(
-
         window.server_connection,
-
         "is_connected"
-
     ):
 
 
@@ -341,11 +281,8 @@ def login(
 
 
             show_error(
-
-                "Server Connection",
-
-                "Cannot connect to GeoMaka POS Server."
-
+                "Connection",
+                "Server not connected."
             )
 
             return
@@ -353,9 +290,7 @@ def login(
 
 
     window.login_button.config(
-
         state="disabled"
-
     )
 
 
@@ -373,9 +308,7 @@ def login(
 
 
     window.login_button.config(
-
         state="normal"
-
     )
 
 
@@ -384,25 +317,18 @@ def login(
 
 
         window.password_entry.delete(
-
             0,
-
             tk.END
-
         )
 
 
         show_error(
-
             "Login Failed",
-
             "Invalid username or password."
-
         )
 
 
         return
-
 
 
 
@@ -410,11 +336,8 @@ def login(
 
 
         show_error(
-
             "Login Failed",
-
-            "This account is inactive."
-
+            "Account inactive."
         )
 
 
@@ -422,33 +345,23 @@ def login(
 
 
 
-
     show_info(
 
         "Login Successful",
 
-        f"Welcome {user['username']}"
+        f"Welcome {user.get('username')}"
 
     )
 
 
 
-    # ======================================================
-    # First Login Password Change
-    # ======================================================
-
-
     if user.get(
-
         "must_change_password"
-
     ):
 
 
         open_change_password(
-
             window
-
         )
 
 
@@ -457,25 +370,18 @@ def login(
 
 
     open_dashboard(
-
         window
-
     )
 
 
 
-
-
 # ==========================================================
-# Open Change Password
+# Change Password
 # ==========================================================
 
 def open_change_password(
     window
 ):
-    """
-    Open password change window.
-    """
 
 
     window.withdraw()
@@ -483,9 +389,7 @@ def open_change_password(
 
 
     password_window = tk.Toplevel(
-
         window
-
     )
 
 
@@ -500,22 +404,9 @@ def open_change_password(
         window.server_connection,
 
         lambda:
-        password_changed(window)
+            password_changed(window)
 
     )
-
-
-
-    password_window.protocol(
-
-        "WM_DELETE_WINDOW",
-
-        lambda:
-        window.deiconify()
-
-    )
-
-
 
 
 
@@ -526,9 +417,6 @@ def open_change_password(
 def password_changed(
     window
 ):
-    """
-    Continue after password update.
-    """
 
 
     if window.password_window:
@@ -538,52 +426,41 @@ def password_changed(
 
 
     open_dashboard(
-
         window
-
     )
 
 
 
-
-
 # ==========================================================
-# Open Dashboard
+# Dashboard Routing
 # ==========================================================
 
 def open_dashboard(
     window
 ):
-    """
-    Open dashboard according
-    to user role.
-    """
 
 
     current_user = get_session_user()
 
 
 
-    print(
-
-        "Logged in user:",
-
-        current_user
-
-    )
-
-
-
     if not current_user:
+
+
+        show_error(
+            "Session Error",
+            "User session missing."
+        )
+
+
+        window.deiconify()
 
         return
 
 
 
     role = current_user.get(
-
         "role"
-
     )
 
 
@@ -591,6 +468,8 @@ def open_dashboard(
     allowed_roles = [
 
         "System Admin",
+
+        "Default Admin",
 
         "Admin",
 
@@ -605,9 +484,9 @@ def open_dashboard(
 
         show_error(
 
-            "Login Error",
+            "Access Denied",
 
-            "Unauthorized account role."
+            "Unauthorized role."
 
         )
 
@@ -622,13 +501,15 @@ def open_dashboard(
 
 
 
-    if role in (
+    if role in [
 
-        "Admin",
+        "System Admin",
 
-        "System Admin"
+        "Default Admin",
 
-    ):
+        "Admin"
+
+    ]:
 
 
         window.dashboard = open_admin_dashboard(
@@ -636,7 +517,7 @@ def open_dashboard(
             window,
 
             lambda:
-            return_to_login(window)
+                return_to_login(window)
 
         )
 
@@ -650,11 +531,9 @@ def open_dashboard(
             window,
 
             lambda:
-            return_to_login(window)
+                return_to_login(window)
 
         )
-
-
 
 
 
@@ -665,10 +544,6 @@ def open_dashboard(
 def return_to_login(
     window
 ):
-    """
-    Return from dashboard
-    back to login screen.
-    """
 
 
     window.deiconify()
@@ -676,26 +551,18 @@ def return_to_login(
 
 
     window.username_entry.delete(
-
         0,
-
         tk.END
-
     )
 
 
     window.password_entry.delete(
-
         0,
-
         tk.END
-
     )
 
 
     window.username_entry.focus_set()
-
-
 
 
 
@@ -706,9 +573,6 @@ def return_to_login(
 def close_login(
     window
 ):
-    """
-    Close GeoMaka POS.
-    """
 
 
     result = ask_confirmation(

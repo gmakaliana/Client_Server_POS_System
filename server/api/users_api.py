@@ -11,6 +11,7 @@ Responsibilities:
 
 - Receive user actions.
 - Validate requests.
+- Apply RBAC permissions.
 - Route to user service.
 - Return responses.
 
@@ -36,6 +37,21 @@ from server.modules.users.user_service import (
 )
 
 
+from server.auth.permissions import (
+
+    can_create_user,
+
+    can_edit_user,
+
+    can_change_role,
+
+    can_reset_password,
+
+    can_delete_user
+
+)
+
+
 
 # ==========================================================
 # Handle User Requests
@@ -47,19 +63,23 @@ def handle_users_request(request):
 
     Args:
         request(dict):
-            WebSocket message.
+            WebSocket request.
 
     Returns:
         dict:
-            Response message.
+            Response.
     """
 
 
     try:
 
-
         action = request.get(
             "action"
+        )
+
+
+        current_user = request.get(
+            "current_user"
         )
 
 
@@ -75,8 +95,7 @@ def handle_users_request(request):
 
                 "success": True,
 
-                "users":
-                    get_users()
+                "users": get_users()
 
             }
 
@@ -86,10 +105,32 @@ def handle_users_request(request):
         # CREATE USER
         # ==================================================
 
-        elif action == "create_user":
+        if action == "create_user":
 
 
-            required = [
+            new_role = request.get(
+                "role"
+            )
+
+
+            if not can_create_user(
+                current_user,
+                new_role
+            ):
+
+
+                return {
+
+                    "success": False,
+
+                    "message":
+                        "Permission denied."
+
+                }
+
+
+
+            required_fields = [
 
                 "username",
 
@@ -104,9 +145,10 @@ def handle_users_request(request):
             ]
 
 
+
             if not validate_fields(
                 request,
-                required
+                required_fields
             ):
 
 
@@ -121,7 +163,6 @@ def handle_users_request(request):
 
 
 
-
             return create_user(
 
                 username=request.get(
@@ -132,9 +173,7 @@ def handle_users_request(request):
                     "password"
                 ),
 
-                role=request.get(
-                    "role"
-                ),
+                role=new_role,
 
                 first_name=request.get(
                     "first_name"
@@ -160,7 +199,57 @@ def handle_users_request(request):
         # UPDATE USER
         # ==================================================
 
-        elif action == "update_user":
+        if action == "update_user":
+
+
+            target_user = request.get(
+                "target_user"
+            )
+
+
+            if not can_edit_user(
+
+                current_user,
+
+                target_user
+
+            ):
+
+
+                return {
+
+                    "success": False,
+
+                    "message":
+                        "Permission denied."
+
+                }
+
+
+
+            if request.get("role") != target_user.get("role"):
+
+
+                if not can_change_role(
+
+                    current_user,
+
+                    target_user,
+
+                    request.get("role")
+
+                ):
+
+
+                    return {
+
+                        "success": False,
+
+                        "message":
+                            "Cannot change this role."
+
+                    }
+
 
 
             return update_user(
@@ -201,7 +290,32 @@ def handle_users_request(request):
         # RESET PASSWORD
         # ==================================================
 
-        elif action == "reset_password":
+        if action == "reset_password":
+
+
+            target_user = request.get(
+                "target_user"
+            )
+
+
+            if not can_reset_password(
+
+                current_user,
+
+                target_user
+
+            ):
+
+
+                return {
+
+                    "success": False,
+
+                    "message":
+                        "Permission denied."
+
+                }
+
 
 
             return reset_password(
@@ -222,7 +336,32 @@ def handle_users_request(request):
         # TOGGLE STATUS
         # ==================================================
 
-        elif action == "toggle_user_status":
+        if action == "toggle_user_status":
+
+
+            target_user = request.get(
+                "target_user"
+            )
+
+
+            if not can_edit_user(
+
+                current_user,
+
+                target_user
+
+            ):
+
+
+                return {
+
+                    "success": False,
+
+                    "message":
+                        "Permission denied."
+
+                }
+
 
 
             return toggle_user_status(
@@ -239,7 +378,32 @@ def handle_users_request(request):
         # DELETE USER
         # ==================================================
 
-        elif action == "delete_user":
+        if action == "delete_user":
+
+
+            target_user = request.get(
+                "target_user"
+            )
+
+
+            if not can_delete_user(
+
+                current_user,
+
+                target_user
+
+            ):
+
+
+                return {
+
+                    "success": False,
+
+                    "message":
+                        "Permission denied."
+
+                }
+
 
 
             return delete_user(
@@ -252,17 +416,14 @@ def handle_users_request(request):
 
 
 
-        else:
+        return {
 
+            "success": False,
 
-            return {
+            "message":
+                "Unknown user action."
 
-                "success": False,
-
-                "message":
-                    "Unknown user action."
-
-            }
+        }
 
 
 
@@ -270,8 +431,11 @@ def handle_users_request(request):
 
 
         print(
-            "Users handler error:",
+
+            "Users API error:",
+
             error
+
         )
 
 
@@ -280,10 +444,9 @@ def handle_users_request(request):
             "success": False,
 
             "message":
-                "Server error processing request."
+                str(error)
 
         }
-
 
 
 
@@ -292,8 +455,8 @@ def handle_users_request(request):
 # ==========================================================
 
 def validate_fields(
-        data,
-        fields
+    data,
+    fields
 ):
     """
     Check required request fields.
@@ -306,6 +469,7 @@ def validate_fields(
         if not data.get(field):
 
             return False
+
 
 
     return True

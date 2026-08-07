@@ -12,7 +12,7 @@ Responsibilities:
 
 - Display admin dashboard.
 - Display available modules.
-- Check user permissions.
+- Check UI permissions.
 - Open management windows.
 - Handle logout process.
 
@@ -26,59 +26,88 @@ import tkinter as tk
 
 
 # ==========================================================
-# Import Session
+# Session
 # ==========================================================
 
 from client.auth.session import (
+
     get_session_user,
+
     clear_session
+
 )
 
 
 
 # ==========================================================
-# Import Permissions
+# Client UI Permissions
 # ==========================================================
 
 from client.auth.permissions import (
 
     can_manage_products,
+
     can_manage_suppliers,
+
     can_manage_expenses,
+
     can_manage_reports,
+
     can_manage_settings,
-    can_view_audit_logs
+
+    can_view_audit_logs,
+
+    can_manage_users,
+
+    can_manage_sales
 
 )
 
 
 
 # ==========================================================
-# Import Utilities
+# Network
+# ==========================================================
+
+from client.network.request_manager import (
+
+    send_logout_request
+
+)
+
+
+
+# ==========================================================
+# Utilities
 # ==========================================================
 
 from client.utils.gui_theme import (
+
     apply_theme
+
 )
 
 
 from client.utils.window_utils import (
 
     center_window,
+
     disable_resize,
+
     focus_window,
+
     ask_confirmation,
+
     show_info,
+
     show_error
 
 )
 
 
 
-
-
 # ==========================================================
-# Open Admin Dashboard
+# Open Dashboard
 # ==========================================================
 
 def open_admin_dashboard(
@@ -95,11 +124,9 @@ def open_admin_dashboard(
     )
 
 
-
     window.title(
         "GeoMaka POS - Admin Dashboard"
     )
-
 
 
     center_window(
@@ -109,11 +136,9 @@ def open_admin_dashboard(
     )
 
 
-
     disable_resize(
         window
     )
-
 
 
     apply_theme(
@@ -121,28 +146,30 @@ def open_admin_dashboard(
     )
 
 
-
     window.protocol(
 
         "WM_DELETE_WINDOW",
 
         lambda:
+
             logout(
+
                 window,
+
                 on_logout
+
             )
 
     )
 
 
-
     create_interface(
 
         window,
+
         on_logout
 
     )
-
 
 
     focus_window(
@@ -150,10 +177,7 @@ def open_admin_dashboard(
     )
 
 
-
     return window
-
-
 
 
 
@@ -194,46 +218,12 @@ def create_interface(
 
 
     title.pack(
-
         pady=25
-
     )
 
 
 
-    if user:
-
-
-        welcome = tk.Label(
-
-            window,
-
-            text=(
-
-                f"Welcome: "
-
-                f"{user.get('first_name','')} "
-
-                f"{user.get('last_name','')}"
-
-            ),
-
-            font=(
-
-                "Arial",
-
-                12
-
-            )
-
-        )
-
-
-        welcome.pack()
-
-
-
-    else:
+    if not user:
 
 
         show_error(
@@ -249,6 +239,62 @@ def create_interface(
 
 
 
+    welcome = tk.Label(
+
+        window,
+
+        text=(
+
+            f"Welcome: "
+
+            f"{user.get('first_name','')} "
+
+            f"{user.get('last_name','')}"
+
+        ),
+
+        font=(
+
+            "Arial",
+
+            12
+
+        )
+
+    )
+
+
+    welcome.pack()
+
+
+
+    role = tk.Label(
+
+        window,
+
+        text=(
+
+            f"Role: "
+
+            f"{user.get('role','')}"
+
+        ),
+
+        font=(
+
+            "Arial",
+
+            11
+
+        )
+
+    )
+
+
+    role.pack(
+        pady=5
+    )
+
 
 
     button_frame = tk.Frame(
@@ -257,9 +303,7 @@ def create_interface(
 
 
     button_frame.pack(
-
         pady=35
-
     )
 
 
@@ -282,8 +326,6 @@ def create_interface(
 
 
 
-
-
     # ======================================================
     # ROW 1
     # ======================================================
@@ -303,7 +345,9 @@ def create_interface(
 
         width,
 
-        height
+        height,
+
+        can_manage_sales(user)
 
     )
 
@@ -353,8 +397,6 @@ def create_interface(
 
 
 
-
-
     # ======================================================
     # ROW 2
     # ======================================================
@@ -367,6 +409,7 @@ def create_interface(
         "Users",
 
         lambda:
+
             open_users(window),
 
         1,
@@ -377,7 +420,7 @@ def create_interface(
 
         height,
 
-        True
+        can_manage_users(user)
 
     )
 
@@ -424,8 +467,6 @@ def create_interface(
         can_manage_reports(user)
 
     )
-
-
 
 
 
@@ -478,8 +519,6 @@ def create_interface(
 
 
 
-
-
     logout_button = tk.Button(
 
         window,
@@ -514,14 +553,8 @@ def create_interface(
 
 
     logout_button.pack(
-
         pady=35
-
     )
-
-
-
-
 
 
 
@@ -530,23 +563,14 @@ def create_interface(
 # ==========================================================
 
 def create_button(
-
     parent,
-
     text,
-
     command,
-
     row,
-
     column,
-
     width,
-
     height,
-
     allowed=True
-
 ):
     """
     Create dashboard button.
@@ -604,8 +628,6 @@ def create_button(
 
 
 
-
-
 # ==========================================================
 # Logout
 # ==========================================================
@@ -637,6 +659,24 @@ def logout(
 
 
 
+    try:
+
+        send_logout_request()
+
+
+    except Exception as error:
+
+
+        print(
+
+            "Logout request error:",
+
+            error
+
+        )
+
+
+
     clear_session()
 
 
@@ -648,8 +688,6 @@ def logout(
     if on_logout:
 
         on_logout()
-
-
 
 
 

@@ -2,21 +2,52 @@
 GeoMaka POS Permissions System
 
 File:
-    server/auth/permissions.py
+server/auth/permissions.py
 
 Purpose:
-    Manage role-based access control (RBAC)
-    for GeoMaka POS.
+Manage role-based access control (RBAC)
+for GeoMaka POS.
 
 Responsibilities:
-    - Check user roles.
-    - Control module access.
-    - Control user management permissions.
-    - Protect sensitive operations.
+
+- Check user roles.
+- Control module access.
+- Control user management permissions.
+- Protect sensitive operations.
+- Provide permission helper responses.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
+
+
+# ==========================================================
+# VALID ROLES
+# ==========================================================
+
+VALID_ROLES = [
+
+    "System Admin",
+
+    "Default Admin",
+
+    "Admin",
+
+    "Cashier"
+
+]
+
+
+
+def is_valid_role(role):
+    """
+    Check if role exists in GeoMaka POS.
+
+    Returns:
+        True / False
+    """
+
+    return role in VALID_ROLES
 
 
 
@@ -24,7 +55,17 @@ Company:
 # ROLE CHECKS
 # ==========================================================
 
+
 def get_role(user):
+    """
+    Return user role.
+
+    Args:
+        user(dict)
+
+    Returns:
+        role name or None
+    """
 
     if not user:
 
@@ -62,8 +103,32 @@ def is_cashier(user):
 
 
 # ==========================================================
+# PERMISSION RESPONSE
+# ==========================================================
+
+
+def permission_denied():
+    """
+    Standard permission failure response.
+    """
+
+    return {
+
+        "success": False,
+
+        "message":
+            "Permission denied."
+
+    }
+
+
+
+
+
+# ==========================================================
 # DASHBOARD ACCESS
 # ==========================================================
+
 
 def can_access_admin_dashboard(user):
 
@@ -92,8 +157,34 @@ def can_access_cashier_dashboard(user):
 
 
 # ==========================================================
+# USER MANAGEMENT ACCESS
+# ==========================================================
+
+
+def can_access_user_management(user):
+
+    return (
+
+        is_system_admin(user)
+
+        or
+
+        is_default_admin(user)
+
+        or
+
+        is_admin(user)
+
+    )
+
+
+
+
+
+# ==========================================================
 # USER VISIBILITY
 # ==========================================================
+
 
 def can_view_user(
         viewer,
@@ -127,18 +218,21 @@ def can_view_user(
 
     return False
 
-
-
-
-
 # ==========================================================
 # CREATE USER
 # ==========================================================
+
 
 def can_create_user(
         creator,
         new_role
 ):
+
+
+    if not is_valid_role(new_role):
+
+        return False
+
 
 
     if is_system_admin(creator):
@@ -175,10 +269,6 @@ def can_create_user(
 
     return False
 
-
-
-
-
 # ==========================================================
 # EDIT USER INFORMATION
 # ==========================================================
@@ -193,8 +283,7 @@ def can_edit_user(
         "role"
     )
 
-
-    # System Admin is protected
+    # System Admin protected
 
     if target_role == "System Admin":
 
@@ -202,7 +291,7 @@ def can_edit_user(
 
 
 
-    # User cannot edit own account
+    # Cannot edit yourself
 
     if (
 
@@ -252,13 +341,10 @@ def can_edit_user(
 
     return False
 
-
-
-
-
 # ==========================================================
 # CHANGE USER ROLE
 # ==========================================================
+
 
 def can_change_role(
         editor,
@@ -273,11 +359,21 @@ def can_change_role(
 
 
 
+    if not is_valid_role(new_role):
+
+        return False
+
+
+
+    # Cannot modify System Admin
+
     if target_role == "System Admin":
 
         return False
 
 
+
+    # Cannot change own role
 
     if (
 
@@ -290,9 +386,6 @@ def can_change_role(
     ):
 
         return False
-
-
-
 
 
     # System Admin
@@ -309,9 +402,6 @@ def can_change_role(
 
         ]
 
-
-
-
     # Default Admin
 
     if is_default_admin(editor):
@@ -322,6 +412,7 @@ def can_change_role(
             return False
 
 
+
         return new_role in [
 
             "Admin",
@@ -329,10 +420,6 @@ def can_change_role(
             "Cashier"
 
         ]
-
-
-
-
 
     # Admin
 
@@ -344,16 +431,10 @@ def can_change_role(
             return False
 
 
+
         return new_role == "Cashier"
 
-
-
-
     return False
-
-
-
-
 
 # ==========================================================
 # DELETE USER
@@ -370,12 +451,9 @@ def can_delete_user(
     )
 
 
-
     if target_role == "System Admin":
 
         return False
-
-
 
     if is_system_admin(deleter):
 
@@ -389,8 +467,6 @@ def can_delete_user(
 
         ]
 
-
-
     if is_default_admin(deleter):
 
         return target_role in [
@@ -401,23 +477,16 @@ def can_delete_user(
 
         ]
 
-
-
     if is_admin(deleter):
 
         return target_role == "Cashier"
 
-
-
     return False
-
-
-
-
 
 # ==========================================================
 # PASSWORD RESET
 # ==========================================================
+
 
 def can_reset_password(
         resetter,
@@ -429,9 +498,7 @@ def can_reset_password(
         "role"
     )
 
-
-
-    # System Admin can only reset own password
+    # System Admin can reset own password only
 
     if target_role == "System Admin":
 
@@ -445,13 +512,9 @@ def can_reset_password(
 
         )
 
-
-
     if is_system_admin(resetter):
 
         return True
-
-
 
     if is_default_admin(resetter):
 
@@ -465,8 +528,6 @@ def can_reset_password(
 
         ]
 
-
-
     if is_admin(resetter):
 
         return target_role in [
@@ -477,13 +538,7 @@ def can_reset_password(
 
         ]
 
-
-
     return False
-
-
-
-
 
 # ==========================================================
 # SETTINGS MANAGEMENT
@@ -501,10 +556,6 @@ def can_manage_settings(user):
 
     )
 
-
-
-
-
 # ==========================================================
 # AUDIT LOG ACCESS
 # ==========================================================
@@ -521,10 +572,6 @@ def can_view_audit_logs(user):
 
     )
 
-
-
-
-
 # ==========================================================
 # MODULE ACCESS
 # ==========================================================
@@ -534,42 +581,20 @@ def can_manage_products(user):
     return not is_cashier(user)
 
 
-
 def can_manage_suppliers(user):
 
     return not is_cashier(user)
-
 
 
 def can_manage_inventory(user):
 
     return not is_cashier(user)
 
-
-
 # ==========================================================
 # EXPENSE MANAGEMENT
 # ==========================================================
 
 def can_manage_expenses(user):
-    """
-    Check if user can manage expenses.
-
-    Permissions:
-
-        System Admin:
-            Full access
-
-        Default Admin:
-            Full access
-
-        Admin:
-            Manage expenses
-
-        Cashier:
-            No access
-    """
-
 
     return (
 
@@ -585,13 +610,17 @@ def can_manage_expenses(user):
 
     )
 
-
+# ==========================================================
+# REPORTS
+# ==========================================================
 
 def can_manage_reports(user):
 
     return not is_cashier(user)
 
-
+# ==========================================================
+# SALES
+# ==========================================================
 
 def can_manage_sales(user):
 

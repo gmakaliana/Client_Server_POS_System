@@ -16,6 +16,7 @@ Responsibilities:
 - Reset passwords.
 - Toggle account status.
 - Delete users.
+- Communicate through request manager.
 
 Communication:
 Client -> Request Manager -> WebSocket -> Server
@@ -26,7 +27,19 @@ GeoMaka Technologies
 
 
 from client.network.request_manager import (
-    send_request
+
+    get_users_request,
+
+    create_user_request,
+
+    update_user_request,
+
+    reset_password_request,
+
+    toggle_user_status_request,
+
+    delete_user_request
+
 )
 
 
@@ -41,38 +54,45 @@ def get_users():
 
     Returns:
         list:
-            List of user records.
+            User records.
     """
+
 
     try:
 
-        response = send_request(
 
-            {
-                "action":
-                    "get_users"
-            }
+        response = get_users_request()
 
-        )
 
 
         if response.get("success"):
 
+
             return response.get(
+
                 "users",
+
                 []
+
             )
+
 
 
         return []
 
 
+
     except Exception as error:
 
+
         print(
+
             "Get users error:",
+
             error
+
         )
+
 
         return []
 
@@ -88,8 +108,8 @@ def create_user(
     role,
     first_name,
     last_name,
-    phone,
-    email
+    phone=None,
+    email=None
 ):
     """
     Create a new user.
@@ -103,6 +123,7 @@ def create_user(
 
     if not username or not password:
 
+
         return {
 
             "success":
@@ -114,31 +135,36 @@ def create_user(
         }
 
 
+
     try:
 
 
-        request = {
+        user_data = {
 
-            "action":
-                "create_user",
 
             "username":
                 username,
 
+
             "password":
                 password,
+
 
             "role":
                 role,
 
+
             "first_name":
                 first_name,
+
 
             "last_name":
                 last_name,
 
+
             "phone":
                 phone,
+
 
             "email":
                 email
@@ -146,19 +172,24 @@ def create_user(
         }
 
 
-        return send_request(
 
-            request
+        return create_user_request(
+
+            user_data
 
         )
+
 
 
     except Exception as error:
 
 
         print(
+
             "Create user error:",
+
             error
+
         )
 
 
@@ -190,7 +221,7 @@ def update_user(
     """
     Update user information.
 
-    Restricted fields:
+    Restricted:
 
     - password
     - password_hash
@@ -201,28 +232,32 @@ def update_user(
     try:
 
 
-        request = {
+        user_data = {
 
-            "action":
-                "update_user",
 
             "user_id":
                 user_id,
 
+
             "role":
                 role,
+
 
             "first_name":
                 first_name,
 
+
             "last_name":
                 last_name,
+
 
             "phone":
                 phone,
 
+
             "email":
                 email,
+
 
             "is_active":
                 is_active
@@ -230,19 +265,24 @@ def update_user(
         }
 
 
-        return send_request(
 
-            request
+        return update_user_request(
+
+            user_data
 
         )
+
 
 
     except Exception as error:
 
 
         print(
+
             "Update user error:",
+
             error
+
         )
 
 
@@ -273,7 +313,7 @@ def reset_password(
 
     - Hash password.
     - Set must_change_password=True.
-    - Update password timestamp.
+    - Update timestamp.
     """
 
 
@@ -291,36 +331,29 @@ def reset_password(
         }
 
 
+
     try:
 
 
-        request = {
+        return reset_password_request(
 
-            "action":
-                "reset_password",
+            user_id,
 
-            "user_id":
-                user_id,
-
-            "new_password":
-                new_password
-
-        }
-
-
-        return send_request(
-
-            request
+            new_password
 
         )
+
 
 
     except Exception as error:
 
 
         print(
+
             "Reset password error:",
+
             error
+
         )
 
 
@@ -351,30 +384,23 @@ def toggle_user_status(
     try:
 
 
-        request = {
+        return toggle_user_status_request(
 
-            "action":
-                "toggle_user_status",
-
-            "user_id":
-                user_id
-
-        }
-
-
-        return send_request(
-
-            request
+            user_id
 
         )
+
 
 
     except Exception as error:
 
 
         print(
+
             "Toggle status error:",
+
             error
+
         )
 
 
@@ -405,30 +431,23 @@ def delete_user(
     try:
 
 
-        request = {
+        return delete_user_request(
 
-            "action":
-                "delete_user",
-
-            "user_id":
-                user_id
-
-        }
-
-
-        return send_request(
-
-            request
+            user_id
 
         )
+
 
 
     except Exception as error:
 
 
         print(
+
             "Delete user error:",
+
             error
+
         )
 
 

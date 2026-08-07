@@ -5,13 +5,14 @@ File:
 client/auth/login.py
 
 Purpose:
-Handle client login requests.
+Handle client authentication.
 
 Responsibilities:
+
 - Send login credentials to server.
-- Receive authentication response.
+- Process authentication response.
 - Create client session.
-- Return login result.
+- Clear session on logout.
 
 Company:
 GeoMaka Technologies
@@ -37,31 +38,24 @@ def login_user(
     """
     Authenticate user through GeoMaka POS Server.
 
-    Args:
-        username (str):
-            Login username.
-
-        password (str):
-            User password.
-
-        server_connection:
-            Network communication object.
-
     Returns:
 
         dict:
-            Successful authenticated user.
+            Authenticated user.
 
         "inactive":
-            User account disabled.
+            Disabled account.
 
         None:
-            Authentication failed.
+            Login failed.
     """
+
 
     try:
 
+
         username = username.strip()
+
 
 
         if not username or not password:
@@ -78,34 +72,64 @@ def login_user(
 
             {
 
-                "action": "login",
+                "action":
+                    "login",
 
-                "username": username,
 
-                "password": password
+                "username":
+                    username,
+
+
+                "password":
+                    password
 
             }
 
         )
 
 
+
         if not response:
+
 
             return None
 
 
 
         # ==================================================
-        # Handle Account Status
+        # Handle New Response Format
         # ==================================================
 
-        if response.get("status") == "inactive":
+        if response.get(
+            "message"
+        ) == "Account inactive.":
+
 
             return "inactive"
 
 
 
-        if response.get("status") != "success":
+        if not response.get(
+            "success"
+        ):
+
+
+            return None
+
+
+
+        # ==================================================
+        # Get User Data
+        # ==================================================
+
+        user = response.get(
+            "user"
+        )
+
+
+
+        if not user:
+
 
             return None
 
@@ -115,19 +139,10 @@ def login_user(
         # Create Session
         # ==================================================
 
-        user = response.get("user")
-
-
-
-        if not user:
-
-            return None
-
-
-
         create_session(
             user
         )
+
 
 
         return user
@@ -136,14 +151,17 @@ def login_user(
 
     except Exception as error:
 
+
         print(
+
             "Login error:",
+
             error
+
         )
 
+
         return None
-
-
 
 
 
@@ -155,5 +173,6 @@ def logout_user():
     """
     Clear current client session.
     """
+
 
     clear_session()

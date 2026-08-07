@@ -13,7 +13,8 @@ Responsibilities:
 - Validate client requests.
 - Send requests through WebSocket.
 - Handle communication errors.
-- Return server responses.
+- Format server responses.
+- Provide reusable request helpers.
 
 Company:
 GeoMaka Technologies
@@ -21,8 +22,30 @@ GeoMaka Technologies
 
 
 from client.network.websocket_client import (
-    send_request as websocket_send_request
+    send_request as websocket_send_request,
+    is_websocket_connected
 )
+
+
+
+# ==========================================================
+# Create Error Response
+# ==========================================================
+
+def error_response(
+    message
+):
+    """
+    Create standard failed response.
+    """
+
+    return {
+
+        "success": False,
+
+        "message": message
+
+    }
 
 
 
@@ -31,21 +54,23 @@ from client.network.websocket_client import (
 # ==========================================================
 
 def send_request(
-        request_data,
-        timeout=10
+    request_data,
+    timeout=10
 ):
     """
-    Send request through WebSocket.
+    Send request to GeoMaka POS Server.
 
     Args:
+
         request_data:
             Dictionary containing action
             and request information.
 
         timeout:
-            Response waiting time.
+            Maximum waiting time.
 
     Returns:
+
         dict:
             Server response.
     """
@@ -54,19 +79,27 @@ def send_request(
     if not request_data:
 
 
-        return {
+        return error_response(
+            "Empty request."
+        )
 
 
-            "success":
 
-                False,
+    if "action" not in request_data:
 
 
-            "message":
+        return error_response(
+            "Missing request action."
+        )
 
-                "Empty request."
 
-        }
+
+    if not is_websocket_connected():
+
+
+        return error_response(
+            "Server connection unavailable."
+        )
 
 
 
@@ -80,6 +113,16 @@ def send_request(
             timeout
 
         )
+
+
+
+        if not response:
+
+
+            return error_response(
+                "Empty server response."
+            )
+
 
 
         return response
@@ -98,32 +141,29 @@ def send_request(
         )
 
 
-        return {
-
-
-            "success":
-
-                False,
-
-
-            "message":
-
-                str(error)
-
-        }
+        return error_response(
+            str(error)
+        )
 
 
 
 # ==========================================================
-# Send Authentication Request
+# Authentication Request
 # ==========================================================
 
 def send_auth_request(
-        username,
-        password
+    username,
+    password
 ):
     """
     Send login request.
+
+    Returns:
+
+        {
+            success,
+            user
+        }
     """
 
 
@@ -132,17 +172,14 @@ def send_auth_request(
         {
 
             "action":
-
                 "login",
 
 
             "username":
-
                 username,
 
 
             "password":
-
                 password
 
         }
@@ -152,17 +189,79 @@ def send_auth_request(
 
 
 # ==========================================================
-# Send User Management Request
+# Logout Request
+# ==========================================================
+
+def send_logout_request():
+    """
+    Logout current user.
+    """
+
+
+    return send_request(
+
+        {
+
+            "action":
+                "logout"
+
+        }
+
+    )
+
+
+
+# ==========================================================
+# Change Password Request
+# ==========================================================
+
+def send_change_password_request(
+    user_id,
+    current_password,
+    new_password
+):
+    """
+    Change current user's password.
+    """
+
+
+    return send_request(
+
+        {
+
+            "action":
+                "change_password",
+
+
+            "user_id":
+                user_id,
+
+
+            "current_password":
+                current_password,
+
+
+            "new_password":
+                new_password
+
+        }
+
+    )
+
+
+
+# ==========================================================
+# User Management Request
 # ==========================================================
 
 def send_user_request(
-        action,
-        data=None
+    action,
+    data=None
 ):
     """
-    Send user management action.
+    Send user management request.
 
-    Actions:
+    Supported actions:
 
     - get_users
     - create_user
@@ -170,6 +269,7 @@ def send_user_request(
     - reset_password
     - toggle_user_status
     - delete_user
+
     """
 
 
@@ -177,7 +277,6 @@ def send_user_request(
 
 
         "action":
-
             action
 
     }
@@ -188,28 +287,203 @@ def send_user_request(
 
 
         request.update(
-
             data
-
         )
 
 
 
     return send_request(
-
         request
+    )
+
+
+
+# ==========================================================
+# Get Users
+# ==========================================================
+
+def get_users_request():
+    """
+    Retrieve users list.
+    """
+
+
+    return send_user_request(
+
+        "get_users"
 
     )
 
 
 
 # ==========================================================
-# Send System Request
+# Create User
+# ==========================================================
+
+def create_user_request(
+    user_data
+):
+    """
+    Create new user.
+    """
+
+
+    return send_user_request(
+
+        "create_user",
+
+        user_data
+
+    )
+
+
+
+# ==========================================================
+# Update User
+# ==========================================================
+
+def update_user_request(
+    user_data
+):
+    """
+    Update existing user.
+    """
+
+
+    return send_user_request(
+
+        "update_user",
+
+        user_data
+
+    )
+
+
+
+# ==========================================================
+# Reset Password
+# ==========================================================
+
+def reset_password_request(
+    user_id,
+    new_password
+):
+    """
+    Reset user password.
+    """
+
+
+    return send_user_request(
+
+        "reset_password",
+
+        {
+
+            "user_id":
+                user_id,
+
+
+            "new_password":
+                new_password
+
+        }
+
+    )
+
+
+
+# ==========================================================
+# Delete User
+# ==========================================================
+
+def delete_user_request(
+    user_id
+):
+    """
+    Delete user account.
+    """
+
+
+    return send_user_request(
+
+        "delete_user",
+
+        {
+
+            "user_id":
+                user_id
+
+        }
+
+    )
+
+
+
+# ==========================================================
+# Toggle User Status
+# ==========================================================
+
+def toggle_user_status_request(
+    user_id
+):
+    """
+    Activate/deactivate user.
+    """
+
+
+    return send_user_request(
+
+        "toggle_user_status",
+
+        {
+
+            "user_id":
+                user_id
+
+        }
+
+    )
+
+
+
+# ==========================================================
+# Permission Related Requests
+# ==========================================================
+
+def request_user_permission_check(
+    action
+):
+    """
+    Placeholder for future server permission checks.
+
+    Current security model:
+        Server validates permissions.
+
+    Client uses this only
+    for GUI visibility.
+    """
+
+
+    return send_request(
+
+        {
+
+            "action":
+                action
+
+        }
+
+    )
+
+
+
+# ==========================================================
+# System Request
 # ==========================================================
 
 def send_system_request(
-        action,
-        data=None
+    action,
+    data=None
 ):
     """
     Send general system request.
@@ -220,7 +494,6 @@ def send_system_request(
 
 
         "action":
-
             action
 
     }
@@ -231,15 +504,11 @@ def send_system_request(
 
 
         request.update(
-
             data
-
         )
 
 
 
     return send_request(
-
         request
-
     )

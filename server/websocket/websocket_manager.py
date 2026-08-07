@@ -11,10 +11,11 @@ GeoMaka POS Clients and Server.
 Responsibilities:
 
 - Accept client connections.
-- Receive client requests.
 - Authenticate users.
-- Process client actions.
-- Send server responses.
+- Maintain sessions.
+- Route requests.
+- Enforce authentication.
+- Send responses.
 - Broadcast events.
 
 Company:
@@ -83,7 +84,7 @@ websocket_router = APIRouter()
 # Active Connections
 # ==========================================================
 
-active_connections = []
+active_connections = {}
 
 
 
@@ -95,15 +96,19 @@ async def connect_client(
     websocket: WebSocket
 ):
     """
-    Accept new WebSocket connection.
+    Accept WebSocket connection.
     """
+
+
+    print(
+        "WebSocket handshake received."
+    )
+
 
     await websocket.accept()
 
 
-    active_connections.append(
-        websocket
-    )
+    active_connections[websocket] = None
 
 
     print(
@@ -123,11 +128,10 @@ def disconnect_client(
     Remove disconnected client.
     """
 
+
     if websocket in active_connections:
 
-        active_connections.remove(
-            websocket
-        )
+        del active_connections[websocket]
 
 
     print(
@@ -145,64 +149,35 @@ async def send_message(
     message
 ):
     """
-    Send JSON message safely.
+    Send JSON response.
     """
-
-
-    encoded_message = jsonable_encoder(
-        message
-    )
 
 
     await websocket.send_json(
-        encoded_message
+
+        jsonable_encoder(
+            message
+        )
+
     )
 
 
 
 # ==========================================================
-# Broadcast Message
+# Get Current User
 # ==========================================================
 
-async def broadcast_message(
-    message
+def get_current_user(
+    websocket
 ):
     """
-    Send message to all clients.
+    Return logged-in user.
     """
 
 
-    encoded_message = jsonable_encoder(
-        message
+    return active_connections.get(
+        websocket
     )
-
-
-    disconnected = []
-
-
-    for connection in active_connections:
-
-
-        try:
-
-            await connection.send_json(
-                encoded_message
-            )
-
-
-        except Exception:
-
-            disconnected.append(
-                connection
-            )
-
-
-
-    for connection in disconnected:
-
-        disconnect_client(
-            connection
-        )
 
 
 
@@ -215,15 +190,12 @@ async def websocket_endpoint(
     websocket: WebSocket
 ):
 
-
     await connect_client(
         websocket
     )
 
 
-
     try:
-
 
         while True:
 
@@ -238,7 +210,6 @@ async def websocket_endpoint(
                     data
                 )
 
-
             except Exception:
 
 
@@ -248,11 +219,12 @@ async def websocket_endpoint(
 
                     {
 
-                        "status":
-                            "error",
+                        "success": False,
+
+                        "status": "failed",
 
                         "message":
-                            "Invalid JSON."
+                            "Invalid JSON request."
 
                     }
 
@@ -260,13 +232,6 @@ async def websocket_endpoint(
 
 
                 continue
-
-
-
-            print(
-                "Client request:",
-                message
-            )
 
 
 
@@ -306,16 +271,25 @@ async def websocket_endpoint(
 
                         {
 
+                            "success": False,
+
                             "status":
-                                "inactive"
+                                "inactive",
+
+                            "message":
+                                "Account inactive."
 
                         }
 
                     )
 
 
+                    continue
 
-                elif user:
+
+
+
+                if not user:
 
 
                     await send_message(
@@ -324,37 +298,83 @@ async def websocket_endpoint(
 
                         {
 
-                            "status":
-                                "success",
-
-                            "user":
-                                user
-
-                        }
-
-                    )
-
-
-
-                else:
-
-
-                    await send_message(
-
-                        websocket,
-
-                        {
+                            "success": False,
 
                             "status":
                                 "failed",
 
                             "message":
-                                "Invalid username or password."
+                                "Invalid credentials."
 
                         }
 
                     )
 
+
+                    continue
+
+
+
+
+                active_connections[websocket] = user
+
+
+
+                await send_message(
+
+                    websocket,
+
+                    {
+
+                        "success": True,
+
+                        "status":
+                            "success",
+
+                        "user":
+                            user
+
+                    }
+
+                )
+
+
+                continue
+
+
+
+
+
+            # ==================================================
+            # Require Authentication
+            # ==================================================
+
+            current_user = get_current_user(
+                websocket
+            )
+
+
+
+            if not current_user:
+
+
+                await send_message(
+
+                    websocket,
+
+                    {
+
+                        "success": False,
+
+                        "status":
+                            "failed",
+
+                        "message":
+                            "Login required."
+
+                    }
+
+                )
 
 
                 continue
@@ -370,18 +390,8 @@ async def websocket_endpoint(
             if action == "change_password":
 
 
-                user_id = message.get(
+                user_id = current_user.get(
                     "user_id"
-                )
-
-
-                current_password = message.get(
-                    "current_password"
-                )
-
-
-                new_password = message.get(
-                    "new_password"
                 )
 
 
@@ -394,9 +404,7 @@ async def websocket_endpoint(
 
                     FROM users
 
-                    WHERE user_id = %s
-
-                    LIMIT 1
+                    WHERE user_id=%s
 
                     """,
 
@@ -417,6 +425,8 @@ async def websocket_endpoint(
 
                         {
 
+                            "success":False,
+
                             "status":
                                 "failed",
 
@@ -432,11 +442,16 @@ async def websocket_endpoint(
 
 
 
+
                 if not verify_password(
 
-                    current_password,
+                    message.get(
+                        "current_password"
+                    ),
 
-                    users[0]["password_hash"]
+                    users[0][
+                        "password_hash"
+                    ]
 
                 ):
 
@@ -447,11 +462,13 @@ async def websocket_endpoint(
 
                         {
 
+                            "success":False,
+
                             "status":
                                 "failed",
 
                             "message":
-                                "Current password incorrect."
+                                "Incorrect password."
 
                         }
 
@@ -459,7 +476,6 @@ async def websocket_endpoint(
 
 
                     continue
-
 
 
 
@@ -472,22 +488,26 @@ async def websocket_endpoint(
 
                     SET
 
-                        password_hash = %s,
+                    password_hash=%s,
 
-                        must_change_password = FALSE,
+                    must_change_password=FALSE,
 
-                        last_password_change =
-                            CURRENT_TIMESTAMP
+                    last_password_change=
+                    CURRENT_TIMESTAMP
 
 
-                    WHERE user_id = %s
+                    WHERE user_id=%s
 
                     """,
 
                     (
 
                         hash_password(
-                            new_password
+
+                            message.get(
+                                "new_password"
+                            )
+
                         ),
 
                         user_id
@@ -503,6 +523,8 @@ async def websocket_endpoint(
                     websocket,
 
                     {
+
+                        "success":True,
 
                         "status":
                             "success",
@@ -542,9 +564,16 @@ async def websocket_endpoint(
             ]:
 
 
+                message[
+                    "current_user"
+                ] = current_user
+
+
+
                 response = handle_users_request(
                     message
                 )
+
 
 
                 await send_message(
@@ -569,11 +598,19 @@ async def websocket_endpoint(
             if action == "logout":
 
 
+                active_connections[
+                    websocket
+                ] = None
+
+
+
                 await send_message(
 
                     websocket,
 
                     {
+
+                        "success": True,
 
                         "status":
                             "success",
@@ -593,7 +630,7 @@ async def websocket_endpoint(
 
 
             # ==================================================
-            # UNKNOWN ACTION
+            # Unknown Request
             # ==================================================
 
             await send_message(
@@ -602,8 +639,10 @@ async def websocket_endpoint(
 
                 {
 
+                    "success":False,
+
                     "status":
-                        "error",
+                        "failed",
 
                     "message":
                         "Unknown action."
@@ -611,6 +650,8 @@ async def websocket_endpoint(
                 }
 
             )
+
+
 
 
 
@@ -641,6 +682,8 @@ async def websocket_endpoint(
 
 
 
+
+
 # ==========================================================
 # Broadcast Event
 # ==========================================================
@@ -650,20 +693,42 @@ async def broadcast_event(
     data
 ):
     """
-    Broadcast server event.
+    Send event to all connected clients.
     """
 
 
-    await broadcast_message(
+    for websocket in list(
+        active_connections.keys()
+    ):
 
-        {
 
-            "event":
-                event_type,
+        try:
 
-            "data":
-                data
 
-        }
+            await send_message(
 
-    )
+                websocket,
+
+                {
+
+                    "event":
+                        event_type,
+
+                    "data":
+                        data
+
+                }
+
+            )
+
+
+        except Exception as error:
+
+
+            print(
+
+                "Broadcast error:",
+
+                error
+
+            )
