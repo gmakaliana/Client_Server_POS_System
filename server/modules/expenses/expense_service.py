@@ -2,20 +2,23 @@
 GeoMaka POS Expense Service
 
 File:
-    server/modules/expenses/expense_service.py
+server/modules/expenses/expense_service.py
 
 Purpose:
-    Provide business logic for expense management.
+Provide business logic for expense management.
 
 Responsibilities:
-    - Create expenses.
-    - Update expenses.
-    - Delete expenses.
-    - Retrieve expenses.
-    - Calculate expense totals.
+
+- Create expenses.
+- Update expenses.
+- Delete expenses.
+- Retrieve expenses.
+- Search expenses.
+- Calculate expense totals.
+- Enforce expense permissions.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
@@ -25,7 +28,13 @@ from server.database.db import (
 )
 
 
-
+from server.auth.permissions import (
+    can_access_expenses,
+    can_add_expense,
+    can_edit_expense,
+    can_delete_expense,
+    permission_denied
+)
 
 
 # ==========================================================
@@ -33,20 +42,18 @@ from server.database.db import (
 # ==========================================================
 
 def create_expense(
-
-        category_id,
-
-        amount,
-
-        description,
-
-        entered_by
-
+    requester,
+    category_id,
+    amount,
+    description,
+    entered_by
 ):
     """
     Create a new expense record.
 
     Args:
+        requester:
+            Authenticated user making the request.
 
         category_id:
             Expense category ID.
@@ -58,129 +65,171 @@ def create_expense(
             Expense details.
 
         entered_by:
-            User who entered expense.
+            User ID recorded as the person
+            who entered the expense.
 
+    Returns:
+        dict:
+            Success or permission response.
     """
 
+    try:
 
-    return execute_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_add_expense(
+            requester
+        ):
 
-        INSERT INTO expenses
+            return permission_denied()
 
-        (
 
-            category_id,
+        # ==================================================
+        # Create Expense
+        # ==================================================
 
-            amount,
+        result = execute_query(
 
-            description,
+            """
 
-            entered_by
+            INSERT INTO expenses
+
+            (
+
+                category_id,
+
+                amount,
+
+                description,
+
+                entered_by
+
+            )
+
+            VALUES
+
+            (%s, %s, %s, %s)
+
+            """,
+
+            (
+
+                category_id,
+
+                amount,
+
+                description,
+
+                entered_by
+
+            )
 
         )
 
 
-        VALUES
-
-        (%s,%s,%s,%s)
+        return result
 
 
-        """,
+    except Exception as error:
 
-        (
-
-            category_id,
-
-            amount,
-
-            description,
-
-            entered_by
-
+        print(
+            "Create expense error:",
+            error
         )
 
-    )
-
-
-
+        return {
+            "success": False,
+            "message": str(error)
+        }
 
 
 # ==========================================================
 # Get All Expenses
 # ==========================================================
 
-def get_all_expenses():
-
+def get_all_expenses(
+    requester
+):
     """
-    Retrieve all expenses
-    with category and user information.
+    Retrieve all expenses with category
+    and user information.
+
+    Access:
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT
-
-
-            expenses.expense_id,
-
-
-            expense_categories.category_name,
-
-
-            expenses.expense_date,
+            return []
 
 
-            expenses.amount,
+        # ==================================================
+        # Retrieve Expenses
+        # ==================================================
+
+        return fetch_query(
+
+            """
+
+            SELECT
+
+                expenses.expense_id,
+
+                expense_categories.category_name,
+
+                expenses.expense_date,
+
+                expenses.amount,
+
+                expenses.description,
+
+                users.username AS entered_by,
+
+                expenses.created_at
+
+            FROM expenses
+
+            INNER JOIN expense_categories
+
+                ON expenses.category_id =
+                   expense_categories.category_id
+
+            INNER JOIN users
+
+                ON expenses.entered_by =
+                   users.user_id
+
+            ORDER BY
+                expenses.expense_date DESC
+
+            """
+
+        )
 
 
-            expenses.description,
+    except Exception as error:
 
+        print(
+            "Get all expenses error:",
+            error
+        )
 
-            users.username AS entered_by,
-
-
-            expenses.created_at
-
-
-
-        FROM expenses
-
-
-
-        INNER JOIN expense_categories
-
-
-        ON expenses.category_id =
-
-        expense_categories.category_id
-
-
-
-
-        INNER JOIN users
-
-
-        ON expenses.entered_by =
-
-        users.user_id
-
-
-
-        ORDER BY expenses.expense_date DESC
-
-
-
-        """
-
-    )
-
-
-
+        return []
 
 
 # ==========================================================
@@ -188,48 +237,75 @@ def get_all_expenses():
 # ==========================================================
 
 def get_expense_by_id(
-        expense_id
+    requester,
+    expense_id
 ):
-
     """
-    Retrieve single expense.
+    Retrieve a single expense.
+
+    Access:
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    result = fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT *
-
-
-        FROM expenses
-
-
-        WHERE expense_id=%s
+            return None
 
 
-        """,
+        # ==================================================
+        # Retrieve Expense
+        # ==================================================
 
-        (
+        result = fetch_query(
 
-            expense_id,
+            """
+
+            SELECT *
+
+            FROM expenses
+
+            WHERE expense_id = %s
+
+            LIMIT 1
+
+            """,
+
+            (
+                expense_id,
+            )
 
         )
 
-    )
+
+        if result:
+
+            return result[0]
 
 
-    if result:
+        return None
 
 
-        return result[0]
+    except Exception as error:
 
+        print(
+            "Get expense by id error:",
+            error
+        )
 
-    return None
-
-
-
+        return None
 
 
 # ==========================================================
@@ -237,61 +313,106 @@ def get_expense_by_id(
 # ==========================================================
 
 def update_expense(
-
-        expense_id,
-
-        category_id,
-
-        amount,
-
-        description
-
+    requester,
+    expense_id,
+    category_id,
+    amount,
+    description
 ):
-
     """
-    Update existing expense.
+    Update an existing expense.
+
+    Access:
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return execute_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_edit_expense(
+            requester
+        ):
 
-        UPDATE expenses
-
-
-        SET
-
-            category_id=%s,
-
-            amount=%s,
-
-            description=%s
+            return permission_denied()
 
 
+        # ==================================================
+        # Check Expense Exists
+        # ==================================================
 
-        WHERE expense_id=%s
-
-
-
-        """,
-
-        (
-
-            category_id,
-
-            amount,
-
-            description,
-
+        existing = get_expense_by_id(
+            requester,
             expense_id
+        )
+
+
+        if not existing:
+
+            return {
+                "success": False,
+                "message": "Expense not found."
+            }
+
+
+        # ==================================================
+        # Update Expense
+        # ==================================================
+
+        result = execute_query(
+
+            """
+
+            UPDATE expenses
+
+            SET
+
+                category_id = %s,
+
+                amount = %s,
+
+                description = %s
+
+            WHERE expense_id = %s
+
+            """,
+
+            (
+
+                category_id,
+
+                amount,
+
+                description,
+
+                expense_id
+
+            )
 
         )
 
-    )
+
+        return result
 
 
+    except Exception as error:
 
+        print(
+            "Update expense error:",
+            error
+        )
+
+        return {
+            "success": False,
+            "message": str(error)
+        }
 
 
 # ==========================================================
@@ -299,36 +420,87 @@ def update_expense(
 # ==========================================================
 
 def delete_expense(
-        expense_id
+    requester,
+    expense_id
 ):
-
     """
-    Delete expense record.
+    Delete an expense record.
+
+    Access:
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return execute_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_delete_expense(
+            requester
+        ):
 
-        DELETE FROM expenses
+            return permission_denied()
 
 
-        WHERE expense_id=%s
+        # ==================================================
+        # Check Expense Exists
+        # ==================================================
+
+        existing = get_expense_by_id(
+            requester,
+            expense_id
+        )
 
 
-        """,
+        if not existing:
 
-        (
+            return {
+                "success": False,
+                "message": "Expense not found."
+            }
 
-            expense_id,
+
+        # ==================================================
+        # Delete Expense
+        # ==================================================
+
+        result = execute_query(
+
+            """
+
+            DELETE FROM expenses
+
+            WHERE expense_id = %s
+
+            """,
+
+            (
+                expense_id,
+            )
 
         )
 
-    )
+
+        return result
 
 
+    except Exception as error:
 
+        print(
+            "Delete expense error:",
+            error
+        )
+
+        return {
+            "success": False,
+            "message": str(error)
+        }
 
 
 # ==========================================================
@@ -336,214 +508,252 @@ def delete_expense(
 # ==========================================================
 
 def search_expenses(
-        keyword
+    requester,
+    keyword
 ):
-
     """
     Search expenses by:
 
     - Category
     - Description
     - User
+
+    Access:
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT
-
-
-            expenses.expense_id,
-
-
-            expense_categories.category_name,
-
-
-            expenses.amount,
+            return []
 
 
-            expenses.description,
+        # ==================================================
+        # Search Expenses
+        # ==================================================
 
+        return fetch_query(
 
-            users.username,
+            """
 
+            SELECT
 
-            expenses.expense_date
+                expenses.expense_id,
 
+                expense_categories.category_name,
 
+                expenses.amount,
 
-        FROM expenses
+                expenses.description,
 
+                users.username,
 
+                expenses.expense_date
 
-        INNER JOIN expense_categories
+            FROM expenses
 
+            INNER JOIN expense_categories
 
-        ON expenses.category_id =
+                ON expenses.category_id =
+                   expense_categories.category_id
 
-        expense_categories.category_id
+            INNER JOIN users
 
+                ON expenses.entered_by =
+                   users.user_id
 
+            WHERE
 
+                expense_categories.category_name
+                ILIKE %s
 
-        INNER JOIN users
+                OR expenses.description
+                ILIKE %s
 
+                OR users.username
+                ILIKE %s
 
-        ON expenses.entered_by =
+            ORDER BY
+                expenses.expense_date DESC
 
-        users.user_id
+            """,
 
+            (
 
+                f"%{keyword}%",
 
+                f"%{keyword}%",
 
-        WHERE
+                f"%{keyword}%"
 
-
-            expense_categories.category_name
-
-            ILIKE %s
-
-
-
-            OR expenses.description
-
-            ILIKE %s
-
-
-
-            OR users.username
-
-            ILIKE %s
-
-
-
-
-        ORDER BY expenses.expense_date DESC
-
-
-
-        """,
-
-        (
-
-            f"%{keyword}%",
-
-            f"%{keyword}%",
-
-            f"%{keyword}%"
+            )
 
         )
 
-    )
 
+    except Exception as error:
 
+        print(
+            "Search expenses error:",
+            error
+        )
 
+        return []
 
 
 # ==========================================================
 # Get Total Expenses
 # ==========================================================
 
-def get_total_expenses():
-
+def get_total_expenses(
+    requester
+):
     """
     Calculate total expenses.
+
+    Access:
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    result = fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT
-
-
-            COALESCE(
-
-                SUM(amount),
-
-                0
-
-            )
-
-            AS total_expenses
+            return 0
 
 
+        # ==================================================
+        # Calculate Total
+        # ==================================================
 
-        FROM expenses
+        result = fetch_query(
+
+            """
+
+            SELECT
+
+                COALESCE(
+                    SUM(amount),
+                    0
+                ) AS total_expenses
+
+            FROM expenses
+
+            """
+
+        )
 
 
+        if result:
 
-        """
-
-    )
-
-
-    if result:
+            return result[0][
+                "total_expenses"
+            ]
 
 
-        return result[0][
-            "total_expenses"
-        ]
+        return 0
 
 
-    return 0
+    except Exception as error:
 
+        print(
+            "Get total expenses error:",
+            error
+        )
 
-
+        return 0
 
 
 # ==========================================================
 # Get Daily Expenses
 # ==========================================================
 
-def get_daily_expenses():
-
+def get_daily_expenses(
+    requester
+):
     """
     Calculate today's expenses.
+
+    Access:
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT
-
-
-            COUNT(*) AS expense_count,
-
-
-            COALESCE(
-
-                SUM(amount),
-
-                0
-
-            )
-
-            AS total_amount
+            return []
 
 
+        # ==================================================
+        # Calculate Daily Expenses
+        # ==================================================
 
-        FROM expenses
+        return fetch_query(
+
+            """
+
+            SELECT
+
+                COUNT(*) AS expense_count,
+
+                COALESCE(
+                    SUM(amount),
+                    0
+                ) AS total_amount
+
+            FROM expenses
+
+            WHERE DATE(expense_date)
+                = CURRENT_DATE
+
+            """
+
+        )
 
 
+    except Exception as error:
 
-        WHERE DATE(expense_date)
+        print(
+            "Get daily expenses error:",
+            error
+        )
 
-        = CURRENT_DATE
-
-
-
-        """
-
-    )
-
-
-
+        return []
 
 
 # ==========================================================
@@ -551,66 +761,83 @@ def get_daily_expenses():
 # ==========================================================
 
 def get_expenses_by_date_range(
-
-        start_date,
-
-        end_date
-
+    requester,
+    start_date,
+    end_date
 ):
-
     """
     Retrieve expenses between dates.
+
+    Access:
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT
-
-
-            expense_id,
-
-
-            category_id,
-
-
-            amount,
+            return []
 
 
-            description,
+        # ==================================================
+        # Retrieve Expenses
+        # ==================================================
 
+        return fetch_query(
 
-            expense_date,
+            """
 
+            SELECT
 
-            entered_by
+                expense_id,
 
+                category_id,
 
+                amount,
 
-        FROM expenses
+                description,
 
+                expense_date,
 
+                entered_by
 
-        WHERE expense_date
+            FROM expenses
 
-        BETWEEN %s AND %s
+            WHERE expense_date
+                BETWEEN %s AND %s
 
+            ORDER BY
+                expense_date DESC
 
+            """,
 
-        ORDER BY expense_date DESC
+            (
 
+                start_date,
 
+                end_date
 
-        """,
-
-        (
-
-            start_date,
-
-            end_date
+            )
 
         )
 
-    )
+
+    except Exception as error:
+
+        print(
+            "Get expenses by date range error:",
+            error
+        )
+
+        return []

@@ -10,10 +10,16 @@ passwords in GeoMaka POS.
 
 Responsibilities:
 
+- Display selected username.
 - Collect temporary password.
+- Confirm temporary password.
 - Validate password input.
+- Enforce client-side password-reset permission.
 - Send reset password request.
 - Display result.
+
+Security:
+Server performs the final permission validation.
 
 Company:
 GeoMaka Technologies
@@ -23,11 +29,37 @@ GeoMaka Technologies
 import tkinter as tk
 
 
+# ==========================================================
+# Session
+# ==========================================================
+
+from client.auth.session import (
+    get_session_user
+)
+
+
+# ==========================================================
+# Client Permissions
+# ==========================================================
+
+from client.auth.permissions import (
+    can_reset_password
+)
+
+
+# ==========================================================
+# Theme
+# ==========================================================
+
 from client.utils.gui_theme import (
     apply_theme,
     apply_title
 )
 
+
+# ==========================================================
+# Window Utilities
+# ==========================================================
 
 from client.utils.window_utils import (
     center_window,
@@ -39,11 +71,13 @@ from client.utils.window_utils import (
 )
 
 
+# ==========================================================
+# User Management
+# ==========================================================
+
 from client.modules.users.user_management import (
     reset_password
 )
-
-
 
 
 # ==========================================================
@@ -51,14 +85,91 @@ from client.modules.users.user_management import (
 # ==========================================================
 
 def open_reset_password_window(
-        parent,
-        user_data
+    parent,
+    user_data
 ):
-
     """
     Open Reset Password window.
+
+    The selected user must be visible and
+    the current user must have permission
+    to reset the selected user's password.
     """
 
+    # ======================================================
+    # Get Current User
+    # ======================================================
+
+    current_user = get_session_user()
+
+
+    if not current_user:
+
+        show_error(
+            "Session Error",
+            "No logged-in user.",
+            parent
+        )
+
+        return None
+
+
+    # ======================================================
+    # Validate Selected User
+    # ======================================================
+
+    if not user_data:
+
+        show_error(
+            "User Error",
+            "No user selected.",
+            parent
+        )
+
+        return None
+
+
+    # ======================================================
+    # Validate User ID
+    # ======================================================
+
+    user_id = user_data.get(
+        "user_id"
+    )
+
+
+    if user_id is None:
+
+        show_error(
+            "User Error",
+            "Selected user has no valid user ID.",
+            parent
+        )
+
+        return None
+
+
+    # ======================================================
+    # Client-Side Permission Check
+    # ======================================================
+
+    if not can_reset_password(
+        current_user,
+        user_data
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You are not allowed to reset this user's password.",
+            parent
+        )
+
+        return None
+
+
+    # ======================================================
+    # Create Window
+    # ======================================================
 
     window = tk.Toplevel(parent)
 
@@ -91,8 +202,18 @@ def open_reset_password_window(
     )
 
 
+    # ======================================================
+    # Store User Data
+    # ======================================================
+
     window.user_data = user_data
 
+    window.current_user = current_user
+
+
+    # ======================================================
+    # Create Interface
+    # ======================================================
 
     create_widgets(
         window
@@ -102,19 +223,20 @@ def open_reset_password_window(
     return window
 
 
-
-
-
 # ==========================================================
 # Create Widgets
 # ==========================================================
 
-def create_widgets(window):
-
+def create_widgets(
+    window
+):
     """
     Create reset password form.
     """
 
+    # ======================================================
+    # Title
+    # ======================================================
 
     title = tk.Label(
 
@@ -126,9 +248,7 @@ def create_widgets(window):
 
 
     title.pack(
-
         pady=10
-
     )
 
 
@@ -137,6 +257,9 @@ def create_widgets(window):
     )
 
 
+    # ======================================================
+    # Username
+    # ======================================================
 
     tk.Label(
 
@@ -147,18 +270,13 @@ def create_widgets(window):
     ).pack()
 
 
-
     username = tk.Entry(
-
         window
-
     )
 
 
     username.pack(
-
         pady=5
-
     )
 
 
@@ -167,28 +285,24 @@ def create_widgets(window):
         0,
 
         window.user_data.get(
-
             "username",
-
             ""
-
         )
 
     )
 
 
     username.configure(
-
         state="readonly"
-
     )
 
 
     window.username = username
 
 
-
-
+    # ======================================================
+    # New Temporary Password
+    # ======================================================
 
     tk.Label(
 
@@ -197,7 +311,6 @@ def create_widgets(window):
         text="New Temporary Password"
 
     ).pack()
-
 
 
     password = tk.Entry(
@@ -210,17 +323,16 @@ def create_widgets(window):
 
 
     password.pack(
-
         pady=5
-
     )
 
 
     window.new_password = password
 
 
-
-
+    # ======================================================
+    # Confirm Password
+    # ======================================================
 
     tk.Label(
 
@@ -229,7 +341,6 @@ def create_widgets(window):
         text="Confirm Password"
 
     ).pack()
-
 
 
     confirm = tk.Entry(
@@ -242,31 +353,25 @@ def create_widgets(window):
 
 
     confirm.pack(
-
         pady=5
-
     )
 
 
     window.confirm_password = confirm
 
 
-
-
+    # ======================================================
+    # Buttons
+    # ======================================================
 
     button_frame = tk.Frame(
-
         window
-
     )
 
 
     button_frame.pack(
-
         pady=15
-
     )
-
 
 
     tk.Button(
@@ -276,7 +381,6 @@ def create_widgets(window):
         text="Reset Password",
 
         command=lambda:
-
             save_password(window)
 
     ).pack(
@@ -288,9 +392,6 @@ def create_widgets(window):
     )
 
 
-
-
-
     tk.Button(
 
         button_frame,
@@ -298,7 +399,6 @@ def create_widgets(window):
         text="Cancel",
 
         command=lambda:
-
             close_window(window)
 
     ).pack(
@@ -310,20 +410,67 @@ def create_widgets(window):
     )
 
 
-
-
-
-
 # ==========================================================
 # Save Password
 # ==========================================================
 
-def save_password(window):
-
+def save_password(
+    window
+):
     """
-    Validate and reset password.
+    Validate and reset the selected user's password.
+
+    Client-side permission checks are performed
+    before sending the request.
+
+    The server remains the final security authority.
     """
 
+    # ======================================================
+    # Get Current User
+    # ======================================================
+
+    current_user = window.current_user
+
+
+    # ======================================================
+    # Get Target User
+    # ======================================================
+
+    target_user = window.user_data
+
+
+    # ======================================================
+    # Re-check Permission
+    #
+    # This protects against the session or selected
+    # user changing while the window is open.
+    # ======================================================
+
+    if not can_reset_password(
+
+        current_user,
+
+        target_user
+
+    ):
+
+        show_error(
+
+            "Permission Denied",
+
+            "You are not allowed to reset this user's password.",
+
+            window
+
+        )
+
+        return
+
+
+    # ======================================================
+    # Get Password
+    # ======================================================
 
     new_password = (
 
@@ -343,9 +490,11 @@ def save_password(window):
     )
 
 
+    # ======================================================
+    # Validate Password
+    # ======================================================
 
     if not new_password:
-
 
         show_error(
 
@@ -360,10 +509,11 @@ def save_password(window):
         return
 
 
-
+    # ======================================================
+    # Minimum Password Length
+    # ======================================================
 
     if len(new_password) < 6:
-
 
         show_error(
 
@@ -378,10 +528,26 @@ def save_password(window):
         return
 
 
+    # ======================================================
+    # Confirm Password
+    # ======================================================
+
+    if not confirm_password:
+
+        show_error(
+
+            "Validation Error",
+
+            "Please confirm the password.",
+
+            window
+
+        )
+
+        return
 
 
     if new_password != confirm_password:
-
 
         show_error(
 
@@ -396,19 +562,16 @@ def save_password(window):
         return
 
 
+    # ======================================================
+    # Get User ID
+    # ======================================================
 
-
-
-    user_id = window.user_data.get(
-
+    user_id = target_user.get(
         "user_id"
-
     )
 
 
-
-    if not user_id:
-
+    if user_id is None:
 
         show_error(
 
@@ -423,8 +586,9 @@ def save_password(window):
         return
 
 
-
-
+    # ======================================================
+    # Send Reset Request
+    # ======================================================
 
     response = reset_password(
 
@@ -435,15 +599,13 @@ def save_password(window):
     )
 
 
-
-
+    # ======================================================
+    # Process Response
+    # ======================================================
 
     if response and response.get(
-
         "success"
-
     ):
-
 
         show_info(
 
@@ -456,44 +618,61 @@ def save_password(window):
         )
 
 
+        # ==================================================
+        # Clear Password Fields
+        # ==================================================
+
+        window.new_password.delete(
+            0,
+            tk.END
+        )
+
+
+        window.confirm_password.delete(
+            0,
+            tk.END
+        )
+
+
+        # ==================================================
+        # Close Window
+        # ==================================================
+
         close_window(
-
             window
+        )
+
+        return
+
+
+    # ======================================================
+    # Display Error
+    # ======================================================
+
+    message = (
+
+        "Unable to reset password."
+
+    )
+
+
+    if response:
+
+        message = response.get(
+
+            "message",
+
+            message
 
         )
 
 
+    show_error(
 
-    else:
+        "Reset Password Failed",
 
+        message,
 
-        message = (
+        window
 
-            "Unable to reset password."
-
-        )
-
-
-
-        if response:
-
-
-            message = response.get(
-
-                "message",
-
-                message
-
-            )
-
-
-
-        show_error(
-
-            "Reset Password Failed",
-
-            message,
-
-            window
-
-        )
+    )

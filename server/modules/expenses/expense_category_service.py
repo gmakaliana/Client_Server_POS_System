@@ -2,19 +2,22 @@
 GeoMaka POS Expense Category Service
 
 File:
-    server/modules/expenses/expense_category_service.py
+server/modules/expenses/expense_category_service.py
 
 Purpose:
-    Provide business logic for expense categories.
+Provide business logic for expense categories.
 
 Responsibilities:
-    - Create expense categories.
-    - Update expense categories.
-    - Delete expense categories.
-    - Retrieve expense categories.
+
+- Create expense categories.
+- Update expense categories.
+- Delete expense categories.
+- Retrieve expense categories.
+- Search expense categories.
+- Enforce expense permissions.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
@@ -24,7 +27,13 @@ from server.database.db import (
 )
 
 
-
+from server.auth.permissions import (
+    can_access_expenses,
+    can_add_expense,
+    can_edit_expense,
+    can_delete_expense,
+    permission_denied
+)
 
 
 # ==========================================================
@@ -32,144 +41,223 @@ from server.database.db import (
 # ==========================================================
 
 def create_expense_category(
-
-        category_name,
-
-        description=None
-
+    requester,
+    category_name,
+    description=None
 ):
     """
     Create a new expense category.
 
-    Example:
+    Examples:
 
         Electricity
         Transport
         Rent
         Salaries
 
+    Access:
+
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    # Check duplicate category
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-    existing = fetch_query(
+        if not can_add_expense(
+            requester
+        ):
 
-        """
-
-        SELECT category_id
-
-        FROM expense_categories
-
-
-        WHERE category_name=%s
+            return permission_denied()
 
 
-        """,
+        # ==================================================
+        # Validate Category Name
+        # ==================================================
 
-        (
+        if not category_name:
 
-            category_name,
-
-        )
-
-    )
-
-
-    if existing:
-
-
-        return False, "Category already exists."
+            return {
+                "success": False,
+                "message":
+                    "Category name is required."
+            }
 
 
+        category_name = category_name.strip()
 
 
+        if not category_name:
 
-    result = execute_query(
-
-        """
-
-        INSERT INTO expense_categories
-
-        (
-
-            category_name,
-
-            description
-
-        )
+            return {
+                "success": False,
+                "message":
+                    "Category name is required."
+            }
 
 
-        VALUES
+        # ==================================================
+        # Check Duplicate Category
+        # ==================================================
 
-        (%s,%s)
+        existing = fetch_query(
 
+            """
 
+            SELECT
 
-        """,
+                category_id
 
-        (
+            FROM expense_categories
 
-            category_name,
+            WHERE category_name = %s
 
-            description
+            LIMIT 1
+
+            """,
+
+            (
+                category_name,
+            )
 
         )
 
-    )
+
+        if existing:
+
+            return {
+                "success": False,
+                "message":
+                    "Category already exists."
+            }
 
 
-    return result, None
+        # ==================================================
+        # Create Category
+        # ==================================================
+
+        result = execute_query(
+
+            """
+
+            INSERT INTO expense_categories
+
+            (
+
+                category_name,
+
+                description
+
+            )
+
+            VALUES
+
+            (%s, %s)
+
+            """,
+
+            (
+
+                category_name,
+
+                description
+
+            )
+
+        )
 
 
+        return result
 
+
+    except Exception as error:
+
+        print(
+            "Create expense category error:",
+            error
+        )
+
+        return {
+            "success": False,
+            "message": str(error)
+        }
 
 
 # ==========================================================
 # Get All Expense Categories
 # ==========================================================
 
-def get_all_expense_categories():
-
+def get_all_expense_categories(
+    requester
+):
     """
-    Retrieve all categories.
+    Retrieve all expense categories.
+
+    Access:
+
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT
-
-
-            category_id,
-
-
-            category_name,
-
-
-            description,
+            return []
 
 
-            created_at
+        # ==================================================
+        # Retrieve Categories
+        # ==================================================
+
+        return fetch_query(
+
+            """
+
+            SELECT
+
+                category_id,
+
+                category_name,
+
+                description,
+
+                created_at
+
+            FROM expense_categories
+
+            ORDER BY category_name ASC
+
+            """
+
+        )
 
 
+    except Exception as error:
 
-        FROM expense_categories
+        print(
+            "Get expense categories error:",
+            error
+        )
 
-
-
-        ORDER BY category_name ASC
-
-
-
-        """
-
-    )
-
-
-
+        return []
 
 
 # ==========================================================
@@ -177,52 +265,76 @@ def get_all_expense_categories():
 # ==========================================================
 
 def get_expense_category_by_id(
-
-        category_id
-
+    requester,
+    category_id
 ):
-
     """
-    Retrieve single category.
+    Retrieve a single expense category.
+
+    Access:
+
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    result = fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT *
-
-
-        FROM expense_categories
-
-
-
-        WHERE category_id=%s
+            return None
 
 
+        # ==================================================
+        # Retrieve Category
+        # ==================================================
 
-        """,
+        result = fetch_query(
 
-        (
+            """
 
-            category_id,
+            SELECT *
+
+            FROM expense_categories
+
+            WHERE category_id = %s
+
+            LIMIT 1
+
+            """,
+
+            (
+                category_id,
+            )
 
         )
 
-    )
+
+        if result:
+
+            return result[0]
 
 
-    if result:
+        return None
 
 
-        return result[0]
+    except Exception as error:
 
+        print(
+            "Get expense category error:",
+            error
+        )
 
-    return None
-
-
-
+        return None
 
 
 # ==========================================================
@@ -230,58 +342,189 @@ def get_expense_category_by_id(
 # ==========================================================
 
 def update_expense_category(
-
-        category_id,
-
-        category_name,
-
-        description=None
-
+    requester,
+    category_id,
+    category_name,
+    description=None
 ):
-
     """
     Update category information.
+
+    Access:
+
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return execute_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_edit_expense(
+            requester
+        ):
 
-        UPDATE expense_categories
-
-
-
-        SET
-
-
-            category_name=%s,
+            return permission_denied()
 
 
-            description=%s
+        # ==================================================
+        # Validate Category Name
+        # ==================================================
+
+        if not category_name:
+
+            return {
+                "success": False,
+                "message":
+                    "Category name is required."
+            }
 
 
-
-        WHERE category_id=%s
-
+        category_name = category_name.strip()
 
 
-        """,
+        if not category_name:
 
-        (
+            return {
+                "success": False,
+                "message":
+                    "Category name is required."
+            }
 
-            category_name,
 
-            description,
+        # ==================================================
+        # Check Category Exists
+        # ==================================================
 
-            category_id
+        existing_category = fetch_query(
+
+            """
+
+            SELECT
+
+                category_id,
+
+                category_name
+
+            FROM expense_categories
+
+            WHERE category_id = %s
+
+            LIMIT 1
+
+            """,
+
+            (
+                category_id,
+            )
 
         )
 
-    )
+
+        if not existing_category:
+
+            return {
+                "success": False,
+                "message":
+                    "Category not found."
+            }
 
 
+        # ==================================================
+        # Check Duplicate Category Name
+        # ==================================================
 
+        duplicate = fetch_query(
+
+            """
+
+            SELECT
+
+                category_id
+
+            FROM expense_categories
+
+            WHERE category_name = %s
+
+            AND category_id <> %s
+
+            LIMIT 1
+
+            """,
+
+            (
+
+                category_name,
+
+                category_id
+
+            )
+
+        )
+
+
+        if duplicate:
+
+            return {
+                "success": False,
+                "message":
+                    "Category already exists."
+            }
+
+
+        # ==================================================
+        # Update Category
+        # ==================================================
+
+        result = execute_query(
+
+            """
+
+            UPDATE expense_categories
+
+            SET
+
+                category_name = %s,
+
+                description = %s
+
+            WHERE category_id = %s
+
+            """,
+
+            (
+
+                category_name,
+
+                description,
+
+                category_id
+
+            )
+
+        )
+
+
+        return result
+
+
+    except Exception as error:
+
+        print(
+            "Update expense category error:",
+            error
+        )
+
+        return {
+            "success": False,
+            "message": str(error)
+        }
 
 
 # ==========================================================
@@ -289,89 +532,145 @@ def update_expense_category(
 # ==========================================================
 
 def delete_expense_category(
-
-        category_id
-
+    requester,
+    category_id
 ):
-
     """
-    Delete category.
+    Delete an expense category.
 
-    Note:
-        Category cannot be deleted if
-        expenses are using it.
+    A category cannot be deleted if it is already
+    being used by an expense.
+
+    Access:
+
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    # Check if category is used
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-    used = fetch_query(
+        if not can_delete_expense(
+            requester
+        ):
 
-        """
-
-        SELECT expense_id
-
-
-        FROM expenses
-
-
-
-        WHERE category_id=%s
+            return permission_denied()
 
 
+        # ==================================================
+        # Check Category Exists
+        # ==================================================
 
-        LIMIT 1
+        category = fetch_query(
 
+            """
 
+            SELECT
 
-        """,
+                category_id
 
-        (
+            FROM expense_categories
 
-            category_id,
+            WHERE category_id = %s
 
-        )
+            LIMIT 1
 
-    )
+            """,
 
-
-    if used:
-
-
-        return False, (
-            "Category is already used by expenses."
-        )
-
-
-
-
-    result = execute_query(
-
-        """
-
-        DELETE FROM expense_categories
-
-
-
-        WHERE category_id=%s
-
-
-
-        """,
-
-        (
-
-            category_id,
+            (
+                category_id,
+            )
 
         )
 
-    )
+
+        if not category:
+
+            return {
+                "success": False,
+                "message":
+                    "Category not found."
+            }
 
 
-    return result, None
+        # ==================================================
+        # Check Whether Category Is Used
+        # ==================================================
+
+        used = fetch_query(
+
+            """
+
+            SELECT
+
+                expense_id
+
+            FROM expenses
+
+            WHERE category_id = %s
+
+            LIMIT 1
+
+            """,
+
+            (
+                category_id,
+            )
+
+        )
 
 
+        if used:
 
+            return {
+                "success": False,
+                "message":
+                    "Category is already used by expenses."
+            }
+
+
+        # ==================================================
+        # Delete Category
+        # ==================================================
+
+        result = execute_query(
+
+            """
+
+            DELETE FROM expense_categories
+
+            WHERE category_id = %s
+
+            """,
+
+            (
+                category_id,
+            )
+
+        )
+
+
+        return result
+
+
+    except Exception as error:
+
+        print(
+            "Delete expense category error:",
+            error
+        )
+
+        return {
+            "success": False,
+            "message": str(error)
+        }
 
 
 # ==========================================================
@@ -379,96 +678,150 @@ def delete_expense_category(
 # ==========================================================
 
 def search_expense_categories(
-
-        keyword
-
+    requester,
+    keyword
 ):
-
     """
-    Search categories.
+    Search expense categories.
+
+    Access:
+
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    return fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT
-
-
-            category_id,
-
-
-            category_name,
-
-
-            description
+            return []
 
 
+        # ==================================================
+        # Search Categories
+        # ==========================================================
 
-        FROM expense_categories
-
-
-
-        WHERE category_name ILIKE %s
-
+        keyword = keyword or ""
 
 
-        OR description ILIKE %s
+        return fetch_query(
 
+            """
 
+            SELECT
 
-        ORDER BY category_name ASC
+                category_id,
 
+                category_name,
 
+                description
 
-        """,
+            FROM expense_categories
 
-        (
+            WHERE category_name ILIKE %s
 
-            f"%{keyword}%",
+            OR description ILIKE %s
 
-            f"%{keyword}%"
+            ORDER BY category_name ASC
+
+            """,
+
+            (
+
+                f"%{keyword}%",
+
+                f"%{keyword}%"
+
+            )
 
         )
 
-    )
 
+    except Exception as error:
 
+        print(
+            "Search expense categories error:",
+            error
+        )
 
+        return []
 
 
 # ==========================================================
 # Count Categories
 # ==========================================================
 
-def count_expense_categories():
-
+def count_expense_categories(
+    requester
+):
     """
-    Return total categories.
+    Return total expense categories.
+
+    Access:
+
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
+    try:
 
-    result = fetch_query(
+        # ==================================================
+        # Check Permission
+        # ==================================================
 
-        """
+        if not can_access_expenses(
+            requester
+        ):
 
-        SELECT COUNT(*) AS total
-
-
-        FROM expense_categories
-
-
-
-        """
-
-    )
+            return 0
 
 
-    if result:
+        # ==================================================
+        # Count Categories
+        # ==================================================
+
+        result = fetch_query(
+
+            """
+
+            SELECT
+
+                COUNT(*) AS total
+
+            FROM expense_categories
+
+            """
+
+        )
 
 
-        return result[0]["total"]
+        if result:
+
+            return result[0]["total"]
 
 
-    return 0
+        return 0
+
+
+    except Exception as error:
+
+        print(
+            "Count expense categories error:",
+            error
+        )
+
+        return 0

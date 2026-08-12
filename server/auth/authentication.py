@@ -13,6 +13,7 @@ Responsibilities:
 - Verify username.
 - Verify password.
 - Check account status.
+- Validate user role.
 - Update last login.
 - Return authenticated user.
 
@@ -26,11 +27,13 @@ from server.database.db import (
     execute_query
 )
 
-
 from server.auth.password_utils import (
     verify_password
 )
 
+from server.auth.permissions import (
+    is_valid_role
+)
 
 
 # ==========================================================
@@ -53,22 +56,27 @@ def authenticate_user(
             Account disabled.
 
         None:
-            Invalid credentials.
+            Invalid credentials or authentication failure.
     """
-
 
     try:
 
+        # ==================================================
+        # Validate Login Input
+        # ==================================================
 
         if not username or not password:
-
             return None
-
-
 
         username = username.strip()
 
+        if not username:
+            return None
 
+
+        # ==================================================
+        # Retrieve User
+        # ==================================================
 
         users = fetch_query(
 
@@ -105,23 +113,17 @@ def authenticate_user(
             """,
 
             (
-
                 username,
-
             )
 
         )
 
 
-
         if not users:
-
             return None
 
 
-
         user = users[0]
-
 
 
         # ==================================================
@@ -132,6 +134,21 @@ def authenticate_user(
 
             return "inactive"
 
+
+        # ==================================================
+        # Validate User Role
+        # ==================================================
+
+        if not is_valid_role(
+            user["role"]
+        ):
+
+            print(
+                "Authentication error: "
+                f"Invalid role for user '{username}'."
+            )
+
+            return None
 
 
         # ==================================================
@@ -147,7 +164,6 @@ def authenticate_user(
         ):
 
             return None
-
 
 
         # ==================================================
@@ -169,87 +185,56 @@ def authenticate_user(
             """,
 
             (
-
                 user["user_id"],
-
             )
 
         )
 
 
-
         # ==================================================
-        # Return User Information
-        # ==================================================
+        # Return Authenticated User
+        # ==========================================================
 
         return {
 
-
             "user_id":
-
                 user["user_id"],
 
-
             "username":
-
                 user["username"],
 
-
             "role":
-
                 user["role"],
 
-
             "first_name":
-
                 user["first_name"],
 
-
             "last_name":
-
                 user["last_name"],
 
-
             "phone":
-
                 user["phone"],
 
-
             "email":
-
                 user["email"],
 
-
             "must_change_password":
-
                 user["must_change_password"],
 
-
             "is_active":
-
                 user["is_active"]
-
 
         }
 
 
-
     except Exception as error:
 
-
         print(
-
             "Authentication error:",
-
             error
-
         )
 
-
         return None
-
-
-
 
 
 # ==========================================================
@@ -260,7 +245,7 @@ def username_exists(
     username
 ):
     """
-    Check whether username already exists.
+    Check whether a username already exists.
 
     Returns:
 
@@ -268,11 +253,18 @@ def username_exists(
             Username exists.
 
         False:
-            Username available.
+            Username is available or an error occurred.
     """
 
-
     try:
+
+        if not username:
+            return False
+
+        username = username.strip()
+
+        if not username:
+            return False
 
 
         users = fetch_query(
@@ -292,9 +284,7 @@ def username_exists(
             """,
 
             (
-
-                username.strip(),
-
+                username,
             )
 
         )
@@ -303,17 +293,12 @@ def username_exists(
         return len(users) > 0
 
 
-
     except Exception as error:
 
-
         print(
-
             "Username check error:",
-
             error
-
         )
 
-
         return False
+    

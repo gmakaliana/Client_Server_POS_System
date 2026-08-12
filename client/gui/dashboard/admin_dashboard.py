@@ -15,14 +15,21 @@ Responsibilities:
 - Check UI permissions.
 - Open management windows.
 - Handle logout process.
+- Apply role-based access control.
+- Prevent Cashier access to Admin Dashboard.
+
+Security:
+Client-side permissions control GUI visibility
+and usability only.
+
+The GeoMaka POS Server remains the final
+security authority.
 
 Company:
 GeoMaka Technologies
 """
 
-
 import tkinter as tk
-
 
 
 # ==========================================================
@@ -30,13 +37,9 @@ import tkinter as tk
 # ==========================================================
 
 from client.auth.session import (
-
     get_session_user,
-
     clear_session
-
 )
-
 
 
 # ==========================================================
@@ -44,25 +47,16 @@ from client.auth.session import (
 # ==========================================================
 
 from client.auth.permissions import (
-
+    can_access_admin_dashboard,
+    can_access_user_management,
     can_manage_products,
-
     can_manage_suppliers,
-
+    can_manage_inventory,
     can_manage_expenses,
-
     can_manage_reports,
-
     can_manage_settings,
-
-    can_view_audit_logs,
-
-    can_manage_users,
-
     can_manage_sales
-
 )
-
 
 
 # ==========================================================
@@ -70,11 +64,8 @@ from client.auth.permissions import (
 # ==========================================================
 
 from client.network.request_manager import (
-
     send_logout_request
-
 )
-
 
 
 # ==========================================================
@@ -82,28 +73,17 @@ from client.network.request_manager import (
 # ==========================================================
 
 from client.utils.gui_theme import (
-
     apply_theme
-
 )
-
 
 from client.utils.window_utils import (
-
     center_window,
-
     disable_resize,
-
     focus_window,
-
     ask_confirmation,
-
     show_info,
-
     show_error
-
 )
-
 
 
 # ==========================================================
@@ -116,8 +96,55 @@ def open_admin_dashboard(
 ):
     """
     Open Admin Dashboard.
+
+    Only System Admin, Default Admin and Admin
+    may access the administrative dashboard.
+
+    Cashier users are denied access.
     """
 
+    # ======================================================
+    # Get Current User
+    # ======================================================
+
+    current_user = get_session_user()
+
+
+    # ======================================================
+    # Session Validation
+    # ======================================================
+
+    if not current_user:
+
+        show_error(
+            "Session Error",
+            "No logged-in user.",
+            parent
+        )
+
+        return None
+
+
+    # ======================================================
+    # Dashboard Permission
+    # ======================================================
+
+    if not can_access_admin_dashboard(
+        current_user
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to access the Admin Dashboard.",
+            parent
+        )
+
+        return None
+
+
+    # ======================================================
+    # Create Dashboard Window
+    # ======================================================
 
     window = tk.Toplevel(
         parent
@@ -132,7 +159,7 @@ def open_admin_dashboard(
     center_window(
         window,
         900,
-        600
+        650
     )
 
 
@@ -146,22 +173,33 @@ def open_admin_dashboard(
     )
 
 
+    # ======================================================
+    # Store Session User
+    # ======================================================
+
+    window.current_user = current_user
+
+
+    # ======================================================
+    # Window Close
+    # ======================================================
+
     window.protocol(
 
         "WM_DELETE_WINDOW",
 
         lambda:
-
             logout(
-
                 window,
-
                 on_logout
-
             )
 
     )
 
+
+    # ======================================================
+    # Create Interface
+    # ======================================================
 
     create_interface(
 
@@ -180,7 +218,6 @@ def open_admin_dashboard(
     return window
 
 
-
 # ==========================================================
 # Create Interface
 # ==========================================================
@@ -191,12 +228,51 @@ def create_interface(
 ):
     """
     Create dashboard widgets.
-    """
 
+    Dashboard buttons are displayed according
+    to the current user's permissions.
+    """
 
     user = get_session_user()
 
 
+    # ======================================================
+    # Validate Session
+    # ======================================================
+
+    if not user:
+
+        show_error(
+            "Session Error",
+            "No logged-in user.",
+            window
+        )
+
+        return
+
+
+    # ======================================================
+    # Validate Admin Dashboard Access
+    # ======================================================
+
+    if not can_access_admin_dashboard(
+        user
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to access the Admin Dashboard.",
+            window
+        )
+
+        window.destroy()
+
+        return
+
+
+    # ======================================================
+    # Dashboard Title
+    # ======================================================
 
     title = tk.Label(
 
@@ -222,22 +298,9 @@ def create_interface(
     )
 
 
-
-    if not user:
-
-
-        show_error(
-
-            "Session Error",
-
-            "No logged in user."
-
-        )
-
-
-        return
-
-
+    # ======================================================
+    # Welcome Message
+    # ======================================================
 
     welcome = tk.Label(
 
@@ -247,9 +310,9 @@ def create_interface(
 
             f"Welcome: "
 
-            f"{user.get('first_name','')} "
+            f"{user.get('first_name', '')} "
 
-            f"{user.get('last_name','')}"
+            f"{user.get('last_name', '')}"
 
         ),
 
@@ -267,8 +330,11 @@ def create_interface(
     welcome.pack()
 
 
+    # ======================================================
+    # User Role
+    # ======================================================
 
-    role = tk.Label(
+    role_label = tk.Label(
 
         window,
 
@@ -276,7 +342,7 @@ def create_interface(
 
             f"Role: "
 
-            f"{user.get('role','')}"
+            f"{user.get('role', '')}"
 
         ),
 
@@ -284,18 +350,21 @@ def create_interface(
 
             "Arial",
 
-            11
+            10
 
         )
 
     )
 
 
-    role.pack(
+    role_label.pack(
         pady=5
     )
 
 
+    # ======================================================
+    # Button Frame
+    # ======================================================
 
     button_frame = tk.Frame(
         window
@@ -303,10 +372,13 @@ def create_interface(
 
 
     button_frame.pack(
-        pady=35
+        pady=30
     )
 
 
+    # ======================================================
+    # Configure Grid
+    # ======================================================
 
     for column in range(3):
 
@@ -319,17 +391,18 @@ def create_interface(
         )
 
 
-
     width = 18
 
     height = 2
-
 
 
     # ======================================================
     # ROW 1
     # ======================================================
 
+    # ------------------------------------------------------
+    # Sales
+    # ------------------------------------------------------
 
     create_button(
 
@@ -352,6 +425,9 @@ def create_interface(
     )
 
 
+    # ------------------------------------------------------
+    # Products
+    # ------------------------------------------------------
 
     create_button(
 
@@ -374,6 +450,9 @@ def create_interface(
     )
 
 
+    # ------------------------------------------------------
+    # Suppliers
+    # ------------------------------------------------------
 
     create_button(
 
@@ -396,21 +475,21 @@ def create_interface(
     )
 
 
-
     # ======================================================
     # ROW 2
     # ======================================================
 
+    # ------------------------------------------------------
+    # Inventory
+    # ------------------------------------------------------
 
     create_button(
 
         button_frame,
 
-        "Users",
+        "Inventory",
 
-        lambda:
-
-            open_users(window),
+        open_inventory,
 
         1,
 
@@ -420,11 +499,40 @@ def create_interface(
 
         height,
 
-        can_manage_users(user)
+        can_manage_inventory(user)
 
     )
 
 
+    # ------------------------------------------------------
+    # User Management
+    # ------------------------------------------------------
+
+    create_button(
+
+        button_frame,
+
+        "Users",
+
+        lambda:
+            open_users(window),
+
+        1,
+
+        1,
+
+        width,
+
+        height,
+
+        can_access_user_management(user)
+
+    )
+
+
+    # ------------------------------------------------------
+    # Expenses
+    # ------------------------------------------------------
 
     create_button(
 
@@ -436,7 +544,7 @@ def create_interface(
 
         1,
 
-        1,
+        2,
 
         width,
 
@@ -447,6 +555,13 @@ def create_interface(
     )
 
 
+    # ======================================================
+    # ROW 3
+    # ======================================================
+
+    # ------------------------------------------------------
+    # Reports
+    # ------------------------------------------------------
 
     create_button(
 
@@ -456,9 +571,9 @@ def create_interface(
 
         open_reports,
 
-        1,
-
         2,
+
+        0,
 
         width,
 
@@ -469,11 +584,9 @@ def create_interface(
     )
 
 
-
-    # ======================================================
-    # ROW 3
-    # ======================================================
-
+    # ------------------------------------------------------
+    # Settings
+    # ------------------------------------------------------
 
     create_button(
 
@@ -485,7 +598,7 @@ def create_interface(
 
         2,
 
-        0,
+        1,
 
         width,
 
@@ -496,6 +609,20 @@ def create_interface(
     )
 
 
+    # ------------------------------------------------------
+    # Audit Logs
+    # ------------------------------------------------------
+
+    #
+    # Audit Logs are currently not assigned a separate
+    # permission function in the established permission
+    # matrix.
+    #
+    # Therefore the dashboard only exposes Audit Logs
+    # to administrative users.
+    #
+    # The server remains responsible for final validation.
+    #
 
     create_button(
 
@@ -507,17 +634,20 @@ def create_interface(
 
         2,
 
-        1,
+        2,
 
         width,
 
         height,
 
-        can_view_audit_logs(user)
+        True
 
     )
 
 
+    # ======================================================
+    # Logout
+    # ======================================================
 
     logout_button = tk.Button(
 
@@ -553,9 +683,8 @@ def create_interface(
 
 
     logout_button.pack(
-        pady=35
+        pady=25
     )
-
 
 
 # ==========================================================
@@ -573,8 +702,16 @@ def create_button(
     allowed=True
 ):
     """
-    Create dashboard button.
+    Create a dashboard button only when
+    permission is granted.
+
+    If the user does not have permission,
+    the button is not displayed.
     """
+
+    if not allowed:
+
+        return
 
 
     button = tk.Button(
@@ -602,18 +739,6 @@ def create_button(
     )
 
 
-
-    if not allowed:
-
-
-        button.config(
-
-            state="disabled"
-
-        )
-
-
-
     button.grid(
 
         row=row,
@@ -627,7 +752,6 @@ def create_button(
     )
 
 
-
 # ==========================================================
 # Logout
 # ==========================================================
@@ -637,9 +761,15 @@ def logout(
     on_logout=None
 ):
     """
-    Logout current user.
+    Logout the currently authenticated user.
+
+    The server logout request is attempted first.
+    The local client session is then cleared.
     """
 
+    # ======================================================
+    # Confirmation
+    # ======================================================
 
     result = ask_confirmation(
 
@@ -652,12 +782,14 @@ def logout(
     )
 
 
-
     if not result:
 
         return
 
 
+    # ======================================================
+    # Send Server Logout Request
+    # ======================================================
 
     try:
 
@@ -665,7 +797,6 @@ def logout(
 
 
     except Exception as error:
-
 
         print(
 
@@ -676,19 +807,27 @@ def logout(
         )
 
 
+    # ======================================================
+    # Clear Local Session
+    # ======================================================
 
     clear_session()
 
 
+    # ======================================================
+    # Close Dashboard
+    # ======================================================
 
     window.destroy()
 
 
+    # ======================================================
+    # Return to Login
+    # ======================================================
 
     if on_logout:
 
         on_logout()
-
 
 
 # ==========================================================
@@ -696,6 +835,9 @@ def logout(
 # ==========================================================
 
 def open_sales():
+    """
+    Open Sales module.
+    """
 
     show_info(
 
@@ -706,8 +848,14 @@ def open_sales():
     )
 
 
+# ==========================================================
+# Products
+# ==========================================================
 
 def open_products():
+    """
+    Open Products module.
+    """
 
     show_info(
 
@@ -718,8 +866,14 @@ def open_products():
     )
 
 
+# ==========================================================
+# Suppliers
+# ==========================================================
 
 def open_suppliers():
+    """
+    Open Suppliers module.
+    """
 
     show_info(
 
@@ -730,13 +884,38 @@ def open_suppliers():
     )
 
 
+# ==========================================================
+# Inventory
+# ==========================================================
+
+def open_inventory():
+    """
+    Open Inventory module.
+    """
+
+    show_info(
+
+        "Inventory",
+
+        "Inventory management will open here."
+
+    )
+
+
+# ==========================================================
+# Users
+# ==========================================================
 
 def open_users(parent):
+    """
+    Open User Management window.
+
+    User Management performs its own
+    permission validation.
+    """
 
     from client.gui.users.user_management_window import (
-
         open_user_management_window
-
     )
 
 
@@ -745,8 +924,14 @@ def open_users(parent):
     )
 
 
+# ==========================================================
+# Expenses
+# ==========================================================
 
 def open_expenses():
+    """
+    Open Expenses module.
+    """
 
     show_info(
 
@@ -757,8 +942,14 @@ def open_expenses():
     )
 
 
+# ==========================================================
+# Reports
+# ==========================================================
 
 def open_reports():
+    """
+    Open Reports module.
+    """
 
     show_info(
 
@@ -769,8 +960,14 @@ def open_reports():
     )
 
 
+# ==========================================================
+# Settings
+# ==========================================================
 
 def open_settings():
+    """
+    Open Settings module.
+    """
 
     show_info(
 
@@ -781,8 +978,14 @@ def open_settings():
     )
 
 
+# ==========================================================
+# Audit Logs
+# ==========================================================
 
 def open_audit_logs():
+    """
+    Open Audit Logs module.
+    """
 
     show_info(
 

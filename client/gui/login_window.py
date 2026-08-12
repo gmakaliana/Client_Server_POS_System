@@ -15,14 +15,13 @@ Responsibilities:
 - Handle first login password change.
 - Open role-based dashboards.
 - Manage logout return.
+- Allow Enter key to perform login.
 
 Company:
 GeoMaka Technologies
 """
 
-
 import tkinter as tk
-
 
 
 # ==========================================================
@@ -33,11 +32,9 @@ from client.auth.login import (
     login_user
 )
 
-
 from client.auth.session import (
     get_session_user
 )
-
 
 
 # ==========================================================
@@ -49,7 +46,6 @@ from client.gui.change_password_window import (
 )
 
 
-
 # ==========================================================
 # Dashboards
 # ==========================================================
@@ -58,11 +54,9 @@ from client.gui.dashboard.admin_dashboard import (
     open_admin_dashboard
 )
 
-
 from client.gui.dashboard.cashier_dashboard import (
     open_cashier_dashboard
 )
-
 
 
 # ==========================================================
@@ -73,7 +67,6 @@ from client.utils.gui_theme import (
     apply_theme
 )
 
-
 from client.utils.window_utils import (
     center_window,
     disable_resize,
@@ -83,11 +76,9 @@ from client.utils.window_utils import (
     ask_confirmation
 )
 
-
 from client.utils.validation import (
     is_required
 )
-
 
 
 # ==========================================================
@@ -99,9 +90,8 @@ def open_login_window(
     server_connection
 ):
     """
-    Create login window.
+    Create Login window.
     """
-
 
     root.server_connection = server_connection
 
@@ -118,7 +108,6 @@ def open_login_window(
     return root
 
 
-
 # ==========================================================
 # Create Widgets
 # ==========================================================
@@ -126,6 +115,9 @@ def open_login_window(
 def create_widgets(
     window
 ):
+    """
+    Create Login window widgets.
+    """
 
     window.title(
         "GeoMaka POS Login"
@@ -156,6 +148,9 @@ def create_widgets(
     )
 
 
+    # ======================================================
+    # Login Title
+    # ======================================================
 
     tk.Label(
 
@@ -174,12 +169,14 @@ def create_widgets(
     )
 
 
+    # ======================================================
+    # Username
+    # ======================================================
 
     tk.Label(
         window,
         text="Username"
     ).pack()
-
 
 
     window.username_entry = tk.Entry(
@@ -190,14 +187,16 @@ def create_widgets(
     window.username_entry.pack()
 
 
+    # ======================================================
+    # Password
+    # ======================================================
 
     tk.Label(
         window,
         text="Password"
     ).pack(
-        pady=(10,0)
+        pady=(10, 0)
     )
-
 
 
     window.password_entry = tk.Entry(
@@ -212,6 +211,9 @@ def create_widgets(
     window.password_entry.pack()
 
 
+    # ======================================================
+    # Login Button
+    # ======================================================
 
     window.login_button = tk.Button(
 
@@ -232,9 +234,25 @@ def create_widgets(
     )
 
 
+    # ======================================================
+    # ENTER KEY LOGIN
+    #
+    # Pressing Enter anywhere in the Login window
+    # performs the same action as pressing Login.
+    # ======================================================
+
+    window.bind(
+        "<Return>",
+        lambda event:
+            login(window)
+    )
+
+
+    # ======================================================
+    # Initial Focus
+    # ======================================================
 
     window.username_entry.focus_set()
-
 
 
 # ==========================================================
@@ -244,56 +262,90 @@ def create_widgets(
 def login(
     window
 ):
+    """
+    Authenticate the user.
 
+    This function is used by both:
+
+    - Login button
+    - Enter key
+    """
 
     username = (
+
         window.username_entry
         .get()
         .strip()
+
     )
 
 
     password = (
+
         window.password_entry
         .get()
+
     )
 
 
+    # ======================================================
+    # Validate Required Fields
+    # ======================================================
 
     if not is_required(username) or not is_required(password):
 
         show_warning(
+
             "Login",
+
             "Enter username and password."
+
         )
 
         return
 
 
+    # ======================================================
+    # Check Server Connection
+    # ======================================================
 
     if hasattr(
-        window.server_connection,
-        "is_connected"
-    ):
 
+        window.server_connection,
+
+        "is_connected"
+
+    ):
 
         if not window.server_connection.is_connected():
 
-
             show_error(
+
                 "Connection",
+
                 "Server not connected."
+
             )
 
             return
 
 
+    # ======================================================
+    # Disable Login Button
+    #
+    # Prevent multiple login requests.
+    # ======================================================
 
     window.login_button.config(
+
         state="disabled"
+
     )
 
 
+    # ======================================================
+    # Authenticate User
+    # ======================================================
 
     user = login_user(
 
@@ -306,44 +358,65 @@ def login(
     )
 
 
+    # ======================================================
+    # Re-enable Login Button
+    # ======================================================
 
     window.login_button.config(
+
         state="normal"
+
     )
 
 
+    # ======================================================
+    # Login Failed
+    # ======================================================
 
     if user is None:
 
-
         window.password_entry.delete(
+
             0,
+
             tk.END
+
         )
 
 
         show_error(
+
             "Login Failed",
+
             "Invalid username or password."
+
         )
 
 
         return
 
 
+    # ======================================================
+    # Account Inactive
+    # ======================================================
 
     if user == "inactive":
 
-
         show_error(
+
             "Login Failed",
+
             "Account inactive."
+
         )
 
 
         return
 
 
+    # ======================================================
+    # Login Successful
+    # ======================================================
 
     show_info(
 
@@ -354,25 +427,32 @@ def login(
     )
 
 
+    # ======================================================
+    # First Login - Change Password
+    # ======================================================
 
     if user.get(
         "must_change_password"
     ):
 
-
         open_change_password(
-            window
-        )
 
+            window
+
+        )
 
         return
 
 
+    # ======================================================
+    # Open Dashboard
+    # ======================================================
 
     open_dashboard(
-        window
-    )
 
+        window
+
+    )
 
 
 # ==========================================================
@@ -382,10 +462,11 @@ def login(
 def open_change_password(
     window
 ):
-
+    """
+    Open Change Password window.
+    """
 
     window.withdraw()
-
 
 
     password_window = tk.Toplevel(
@@ -394,7 +475,6 @@ def open_change_password(
 
 
     window.password_window = password_window
-
 
 
     ChangePasswordWindow(
@@ -409,7 +489,6 @@ def open_change_password(
     )
 
 
-
 # ==========================================================
 # Password Changed
 # ==========================================================
@@ -417,18 +496,19 @@ def open_change_password(
 def password_changed(
     window
 ):
-
+    """
+    Continue to dashboard after
+    successful password change.
+    """
 
     if window.password_window:
 
         window.password_window.destroy()
 
 
-
     open_dashboard(
         window
     )
-
 
 
 # ==========================================================
@@ -438,18 +518,26 @@ def password_changed(
 def open_dashboard(
     window
 ):
-
+    """
+    Open dashboard according to
+    the authenticated user's role.
+    """
 
     current_user = get_session_user()
 
 
+    # ======================================================
+    # Check Session
+    # ======================================================
 
     if not current_user:
 
-
         show_error(
+
             "Session Error",
+
             "User session missing."
+
         )
 
 
@@ -458,11 +546,13 @@ def open_dashboard(
         return
 
 
+    # ======================================================
+    # Get Role
+    # ======================================================
 
     role = current_user.get(
         "role"
     )
-
 
 
     allowed_roles = [
@@ -478,9 +568,11 @@ def open_dashboard(
     ]
 
 
+    # ======================================================
+    # Validate Role
+    # ======================================================
 
     if role not in allowed_roles:
-
 
         show_error(
 
@@ -496,10 +588,16 @@ def open_dashboard(
         return
 
 
+    # ======================================================
+    # Hide Login Window
+    # ======================================================
 
     window.withdraw()
 
 
+    # ======================================================
+    # Administrative Dashboard
+    # ======================================================
 
     if role in [
 
@@ -511,7 +609,6 @@ def open_dashboard(
 
     ]:
 
-
         window.dashboard = open_admin_dashboard(
 
             window,
@@ -522,9 +619,11 @@ def open_dashboard(
         )
 
 
+    # ======================================================
+    # Cashier Dashboard
+    # ======================================================
 
     elif role == "Cashier":
-
 
         window.dashboard = open_cashier_dashboard(
 
@@ -536,7 +635,6 @@ def open_dashboard(
         )
 
 
-
 # ==========================================================
 # Return To Login
 # ==========================================================
@@ -544,26 +642,44 @@ def open_dashboard(
 def return_to_login(
     window
 ):
-
+    """
+    Return to Login window after logout.
+    """
 
     window.deiconify()
 
 
+    # ======================================================
+    # Clear Username
+    # ======================================================
 
     window.username_entry.delete(
+
         0,
+
         tk.END
+
     )
 
+
+    # ======================================================
+    # Clear Password
+    # ======================================================
 
     window.password_entry.delete(
+
         0,
+
         tk.END
+
     )
 
 
-    window.username_entry.focus_set()
+    # ======================================================
+    # Focus Username
+    # ======================================================
 
+    window.username_entry.focus_set()
 
 
 # ==========================================================
@@ -573,7 +689,9 @@ def return_to_login(
 def close_login(
     window
 ):
-
+    """
+    Close GeoMaka POS.
+    """
 
     result = ask_confirmation(
 
@@ -587,3 +705,4 @@ def close_login(
     if result:
 
         window.destroy()
+        

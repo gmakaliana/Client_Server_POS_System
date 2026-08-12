@@ -2,26 +2,49 @@
 GeoMaka POS Expenses API
 
 File:
-    server/api/expenses_api.py
+server/api/expenses_api.py
 
 Purpose:
-    Handle expense-related requests
-    from GeoMaka POS clients.
+Handle expense-related requests
+from GeoMaka POS clients.
 
 Responsibilities:
-    - Retrieve expenses.
-    - Retrieve expense categories.
-    - Validate expense permissions.
-    - Prepare expense responses.
+
+- Retrieve expenses.
+- Retrieve expense categories.
+- Create expenses.
+- Update expenses.
+- Delete expenses.
+- Validate expense permissions.
+- Route requests to expense services.
+- Prepare expense responses.
 
 Company:
-    GeoMaka Technologies
+GeoMaka Technologies
 """
 
 
+from server.modules.expenses.expense_service import (
+    create_expense,
+    get_all_expenses,
+    get_expense_by_id,
+    update_expense,
+    delete_expense,
+    search_expenses,
+    get_total_expenses,
+    get_daily_expenses,
+    get_expenses_by_date_range
+)
 
-from server.database.db import (
-    fetch_query
+
+from server.modules.expenses.expense_category_service import (
+    create_expense_category,
+    get_all_expense_categories,
+    get_expense_category_by_id,
+    update_expense_category,
+    delete_expense_category,
+    search_expense_categories,
+    count_expense_categories
 )
 
 
@@ -37,47 +60,263 @@ from shared.protocol import (
 )
 
 
-
-
-
 # ==========================================================
 # Get All Expense Categories API
 # ==========================================================
 
-def get_expense_categories_api():
-
+def get_expense_categories_api(
+    current_user
+):
     """
     Retrieve available expense categories.
+
+    Access:
+
+        System Admin
+        Default Admin
+        Admin
+
+    Cashier:
+        No access.
     """
 
     try:
 
+        if not can_manage_expenses(
+            current_user
+        ):
 
-        categories = fetch_query(
-
-            """
-
-            SELECT
-
-                category_id,
-
-                category_name,
-
-                description,
-
-                created_at
+            return failed_response(
+                "Permission denied."
+            )
 
 
-            FROM expense_categories
+        categories = get_all_expense_categories(
+            current_user
+        )
 
 
-            ORDER BY category_name
+        return success_response(
+            categories,
+            "Expense categories loaded."
+        )
 
 
-            """
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+
+
+# ==========================================================
+# Get Expense Category By ID API
+# ==========================================================
+
+def get_expense_category_api(
+    current_user,
+    category_id
+):
+    """
+    Retrieve one expense category.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        category = get_expense_category_by_id(
+
+            current_user,
+
+            category_id
 
         )
 
+
+        if not category:
+
+            return failed_response(
+                "Expense category not found."
+            )
+
+
+        return success_response(
+            category,
+            "Expense category loaded."
+        )
+
+
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+
+
+# ==========================================================
+# Create Expense Category API
+# ==========================================================
+
+def create_expense_category_api(
+    current_user,
+    category_name,
+    description=None
+):
+    """
+    Create a new expense category.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        return create_expense_category(
+
+            current_user,
+
+            category_name,
+
+            description
+
+        )
+
+
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+
+
+# ==========================================================
+# Update Expense Category API
+# ==========================================================
+
+def update_expense_category_api(
+    current_user,
+    category_id,
+    category_name,
+    description=None
+):
+    """
+    Update an expense category.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        return update_expense_category(
+
+            current_user,
+
+            category_id,
+
+            category_name,
+
+            description
+
+        )
+
+
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+
+
+# ==========================================================
+# Delete Expense Category API
+# ==========================================================
+
+def delete_expense_category_api(
+    current_user,
+    category_id
+):
+    """
+    Delete an expense category.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        return delete_expense_category(
+
+            current_user,
+
+            category_id
+
+        )
+
+
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+
+
+# ==========================================================
+# Search Expense Categories API
+# ==========================================================
+
+def search_expense_categories_api(
+    current_user,
+    keyword
+):
+    """
+    Search expense categories.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        categories = search_expense_categories(
+
+            current_user,
+
+            keyword
+
+        )
 
 
         return success_response(
@@ -89,18 +328,56 @@ def get_expense_categories_api():
         )
 
 
-
     except Exception as error:
 
-
         return error_response(
-
             str(error)
+        )
+
+
+# ==========================================================
+# Count Expense Categories API
+# ==========================================================
+
+def count_expense_categories_api(
+    current_user
+):
+    """
+    Return total number of expense categories.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        total = count_expense_categories(
+            current_user
+        )
+
+
+        return success_response(
+
+            {
+                "total": total
+            },
+
+            "Expense category count loaded."
 
         )
 
 
+    except Exception as error:
 
+        return error_response(
+            str(error)
+        )
 
 
 # ==========================================================
@@ -108,7 +385,7 @@ def get_expense_categories_api():
 # ==========================================================
 
 def get_expenses_api(
-        current_user
+    current_user
 ):
     """
     Retrieve expense history.
@@ -117,67 +394,17 @@ def get_expenses_api(
     try:
 
         if not can_manage_expenses(
-
             current_user
-
         ):
 
-
             return failed_response(
-
                 "Permission denied."
-
             )
 
 
-
-        expenses = fetch_query(
-
-            """
-
-            SELECT
-
-                e.expense_id,
-
-                e.expense_date,
-
-                ec.category_name,
-
-                e.amount,
-
-                e.description,
-
-                u.username AS entered_by,
-
-                e.created_at
-
-
-            FROM expenses e
-
-
-            INNER JOIN expense_categories ec
-
-
-            ON e.category_id =
-               ec.category_id
-
-
-
-            INNER JOIN users u
-
-
-            ON e.entered_by =
-               u.user_id
-
-
-
-            ORDER BY e.expense_date DESC
-
-
-            """
-
+        expenses = get_all_expenses(
+            current_user
         )
-
 
 
         return success_response(
@@ -189,18 +416,11 @@ def get_expenses_api(
         )
 
 
-
     except Exception as error:
 
-
         return error_response(
-
             str(error)
-
         )
-
-
-
 
 
 # ==========================================================
@@ -208,7 +428,8 @@ def get_expenses_api(
 # ==========================================================
 
 def get_expense_api(
-        expense_id
+    current_user,
+    expense_id
 ):
     """
     Retrieve one expense.
@@ -216,193 +437,361 @@ def get_expense_api(
 
     try:
 
+        if not can_manage_expenses(
+            current_user
+        ):
 
-        expenses = fetch_query(
-
-            """
-
-            SELECT
-
-                expense_id,
-
-                category_id,
-
-                expense_date,
-
-                amount,
-
-                description,
-
-                entered_by
-
-
-            FROM expenses
-
-
-            WHERE expense_id=%s
-
-
-            """,
-
-            (
-
-                expense_id,
-
+            return failed_response(
+                "Permission denied."
             )
+
+
+        expense = get_expense_by_id(
+
+            current_user,
+
+            expense_id
 
         )
 
 
-
-        if not expenses:
-
+        if not expense:
 
             return failed_response(
-
                 "Expense not found."
-
             )
-
 
 
         return success_response(
-
-            expenses[0]
-
+            expense
         )
-
 
 
     except Exception as error:
 
-
         return error_response(
-
             str(error)
-
         )
 
 
-
-
-
 # ==========================================================
-# Create Expense Permission API
+# Create Expense API
 # ==========================================================
 
 def create_expense_api(
-        current_user
+    current_user,
+    category_id,
+    amount,
+    description,
+    entered_by
 ):
     """
-    Validate permission before creating expense.
-
-    Actual database operation will be handled by:
-
-        server/modules/expenses/expense_service.py
-
+    Create a new expense.
     """
 
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
 
 
-    if not can_manage_expenses(
+        return create_expense(
 
-        current_user
+            current_user,
 
-    ):
+            category_id,
 
+            amount,
 
-        return failed_response(
+            description,
 
-            "Permission denied."
+            entered_by
 
         )
 
 
+    except Exception as error:
 
-    return success_response(
-
-        {},
-
-        "Permission granted."
-
-    )
-
-
-
+        return error_response(
+            str(error)
+        )
 
 
 # ==========================================================
-# Update Expense Permission API
+# Update Expense API
 # ==========================================================
 
 def update_expense_api(
-        current_user
+    current_user,
+    expense_id,
+    category_id,
+    amount,
+    description
 ):
     """
-    Validate permission before updating expense.
+    Update an existing expense.
     """
 
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
 
 
-    if not can_manage_expenses(
+        return update_expense(
 
-        current_user
+            current_user,
 
-    ):
+            expense_id,
 
+            category_id,
 
-        return failed_response(
+            amount,
 
-            "Permission denied."
+            description
 
         )
 
 
+    except Exception as error:
 
-    return success_response(
-
-        {},
-
-        "Permission granted."
-
-    )
-
-
-
+        return error_response(
+            str(error)
+        )
 
 
 # ==========================================================
-# Delete Expense Permission API
+# Delete Expense API
 # ==========================================================
 
 def delete_expense_api(
-        current_user
+    current_user,
+    expense_id
 ):
     """
-    Validate permission before deleting expense.
+    Delete an existing expense.
     """
 
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
 
 
-    if not can_manage_expenses(
+        return delete_expense(
 
-        current_user
+            current_user,
 
-    ):
-
-
-        return failed_response(
-
-            "Permission denied."
+            expense_id
 
         )
 
 
+    except Exception as error:
 
-    return success_response(
+        return error_response(
+            str(error)
+        )
 
-        {},
 
-        "Permission granted."
+# ==========================================================
+# Search Expenses API
+# ==========================================================
 
-    )
+def search_expenses_api(
+    current_user,
+    keyword
+):
+    """
+    Search expenses.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        expenses = search_expenses(
+
+            current_user,
+
+            keyword
+
+        )
+
+
+        return success_response(
+
+            expenses,
+
+            "Expenses loaded."
+
+        )
+
+
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+
+
+# ==========================================================
+# Get Total Expenses API
+# ==========================================================
+
+def get_total_expenses_api(
+    current_user
+):
+    """
+    Retrieve total expense amount.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        total = get_total_expenses(
+            current_user
+        )
+
+
+        return success_response(
+
+            {
+                "total_expenses": total
+            },
+
+            "Expense total loaded."
+
+        )
+
+
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+
+
+# ==========================================================
+# Get Daily Expenses API
+# ==========================================================
+
+def get_daily_expenses_api(
+    current_user
+):
+    """
+    Retrieve today's expense summary.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        daily = get_daily_expenses(
+            current_user
+        )
+
+
+        return success_response(
+
+            daily,
+
+            "Daily expenses loaded."
+
+        )
+
+
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+
+
+# ==========================================================
+# Get Expenses By Date Range API
+# ==========================================================
+
+def get_expenses_by_date_range_api(
+    current_user,
+    start_date,
+    end_date
+):
+    """
+    Retrieve expenses between two dates.
+    """
+
+    try:
+
+        if not can_manage_expenses(
+            current_user
+        ):
+
+            return failed_response(
+                "Permission denied."
+            )
+
+
+        expenses = get_expenses_by_date_range(
+
+            current_user,
+
+            start_date,
+
+            end_date
+
+        )
+
+
+        return success_response(
+
+            expenses,
+
+            "Expenses loaded."
+
+        )
+
+
+    except Exception as error:
+
+        return error_response(
+            str(error)
+        )
+    

@@ -14,6 +14,7 @@ Responsibilities:
 - Display logged-in user information.
 - Open sales module.
 - Check session status.
+- Check cashier dashboard permission.
 - Handle logout process.
 - Manage dashboard lifecycle.
 
@@ -21,9 +22,7 @@ Company:
 GeoMaka Technologies
 """
 
-
 import tkinter as tk
-
 
 
 # ==========================================================
@@ -31,13 +30,9 @@ import tkinter as tk
 # ==========================================================
 
 from client.auth.session import (
-
     get_session_user,
-
     clear_session
-
 )
-
 
 
 # ==========================================================
@@ -45,11 +40,9 @@ from client.auth.session import (
 # ==========================================================
 
 from client.auth.permissions import (
-
+    can_access_cashier_dashboard,
     can_manage_sales
-
 )
-
 
 
 # ==========================================================
@@ -57,11 +50,8 @@ from client.auth.permissions import (
 # ==========================================================
 
 from client.network.request_manager import (
-
     send_logout_request
-
 )
-
 
 
 # ==========================================================
@@ -69,28 +59,17 @@ from client.network.request_manager import (
 # ==========================================================
 
 from client.utils.gui_theme import (
-
     apply_theme
-
 )
-
 
 from client.utils.window_utils import (
-
     center_window,
-
     disable_resize,
-
     focus_window,
-
     ask_confirmation,
-
     show_info,
-
     show_error
-
 )
-
 
 
 # ==========================================================
@@ -103,12 +82,58 @@ def open_cashier_dashboard(
 ):
     """
     Open cashier dashboard.
+
+    Only authenticated Cashier users are allowed
+    to use this dashboard.
     """
 
+    user = get_session_user()
 
-    window = tk.Toplevel(
-        parent
-    )
+
+    # ======================================================
+    # Check Session
+    # ======================================================
+
+    if not user:
+
+        show_error(
+
+            "Session Error",
+
+            "No logged-in user.",
+
+            parent
+
+        )
+
+        return None
+
+
+    # ======================================================
+    # Check Cashier Dashboard Permission
+    # ======================================================
+
+    if not can_access_cashier_dashboard(user):
+
+        show_error(
+
+            "Access Denied",
+
+            "You do not have permission to access "
+            "the Cashier Dashboard.",
+
+            parent
+
+        )
+
+        return None
+
+
+    # ======================================================
+    # Create Window
+    # ======================================================
+
+    window = tk.Toplevel(parent)
 
 
     window.title(
@@ -137,7 +162,6 @@ def open_cashier_dashboard(
     )
 
 
-
     window.protocol(
 
         "WM_DELETE_WINDOW",
@@ -155,7 +179,6 @@ def open_cashier_dashboard(
     )
 
 
-
     create_interface(
 
         window,
@@ -165,14 +188,12 @@ def open_cashier_dashboard(
     )
 
 
-
     focus_window(
         window
     )
 
 
     return window
-
 
 
 # ==========================================================
@@ -184,29 +205,56 @@ def create_interface(
     on_logout
 ):
     """
-    Create dashboard interface.
+    Create cashier dashboard interface.
     """
-
 
     user = get_session_user()
 
 
+    # ======================================================
+    # Session Validation
+    # ======================================================
 
     if not user:
-
 
         show_error(
 
             "Session Error",
 
-            "No logged-in user."
+            "No logged-in user.",
+
+            window
 
         )
-
 
         return
 
 
+    # ======================================================
+    # Dashboard Permission Validation
+    # ======================================================
+
+    if not can_access_cashier_dashboard(user):
+
+        show_error(
+
+            "Access Denied",
+
+            "You do not have permission to access "
+            "the Cashier Dashboard.",
+
+            window
+
+        )
+
+        window.destroy()
+
+        return
+
+
+    # ======================================================
+    # Header
+    # ======================================================
 
     header = tk.Label(
 
@@ -232,6 +280,9 @@ def create_interface(
     )
 
 
+    # ======================================================
+    # Welcome Message
+    # ======================================================
 
     welcome = tk.Label(
 
@@ -241,9 +292,9 @@ def create_interface(
 
             f"Welcome: "
 
-            f"{user.get('first_name','')} "
+            f"{user.get('first_name', '')} "
 
-            f"{user.get('last_name','')}"
+            f"{user.get('last_name', '')}"
 
         ),
 
@@ -260,36 +311,9 @@ def create_interface(
 
     welcome.pack()
 
-
-
-    role = tk.Label(
-
-        window,
-
-        text=(
-
-            f"Role: "
-
-            f"{user.get('role','')}"
-
-        ),
-
-        font=(
-
-            "Arial",
-
-            11
-
-        )
-
-    )
-
-
-    role.pack(
-        pady=10
-    )
-
-
+    # ======================================================
+    # Dashboard Buttons
+    # ======================================================
 
     button_frame = tk.Frame(
         window
@@ -301,6 +325,9 @@ def create_interface(
     )
 
 
+    # ======================================================
+    # Sales
+    # ======================================================
 
     create_button(
 
@@ -315,6 +342,9 @@ def create_interface(
     )
 
 
+    # ======================================================
+    # Logout
+    # ======================================================
 
     create_button(
 
@@ -335,7 +365,6 @@ def create_interface(
     )
 
 
-
 # ==========================================================
 # Create Button
 # ==========================================================
@@ -348,8 +377,10 @@ def create_button(
 ):
     """
     Create dashboard button.
-    """
 
+    The button is disabled when permission
+    is not granted.
+    """
 
     button = tk.Button(
 
@@ -376,7 +407,6 @@ def create_button(
     )
 
 
-
     if not allowed:
 
         button.config(
@@ -386,11 +416,9 @@ def create_button(
         )
 
 
-
     button.pack(
         pady=8
     )
-
 
 
 # ==========================================================
@@ -399,9 +427,10 @@ def create_button(
 
 def open_sales():
     """
-    Open sales module.
-    """
+    Open Sales module.
 
+    Cashiers are allowed to access Sales.
+    """
 
     show_info(
 
@@ -410,7 +439,6 @@ def open_sales():
         "Sales module will open here."
 
     )
-
 
 
 # ==========================================================
@@ -425,7 +453,6 @@ def logout(
     Logout current cashier.
     """
 
-
     result = ask_confirmation(
 
         "Logout",
@@ -437,11 +464,9 @@ def logout(
     )
 
 
-
     if not result:
 
         return
-
 
 
     try:
@@ -450,7 +475,6 @@ def logout(
 
 
     except Exception as error:
-
 
         print(
 
@@ -461,13 +485,10 @@ def logout(
         )
 
 
-
     clear_session()
 
 
-
     window.destroy()
-
 
 
     if on_logout:

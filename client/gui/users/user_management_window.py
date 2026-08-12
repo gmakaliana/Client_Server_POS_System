@@ -11,20 +11,37 @@ for GeoMaka POS Client.
 Responsibilities:
 
 - Display users list.
-- Search users.
+- Display phone numbers and email addresses.
+- Display date and time fields in YYYY-MM-DD HH:MM format.
 - Open user actions.
 - Manage user controls.
+- Apply client-side RBAC.
 - Communicate with user module.
+- Allow window minimization.
+- Confirm account status changes before
+  activating or deactivating a user.
+
+Security Note:
+Client-side permissions control GUI visibility
+and usability only.
+
+The GeoMaka POS Server remains the final
+security authority.
 
 Company:
 GeoMaka Technologies
 """
 
-
 import tkinter as tk
 
 from tkinter import ttk
 
+from datetime import datetime
+
+
+# ==========================================================
+# Theme
+# ==========================================================
 
 from client.utils.gui_theme import (
     apply_theme,
@@ -32,17 +49,24 @@ from client.utils.gui_theme import (
 )
 
 
+# ==========================================================
+# Window Utilities
+# ==========================================================
+
 from client.utils.window_utils import (
     center_window,
-    disable_resize,
-    make_modal,
     close_window,
+    make_modal,
     show_warning,
     show_error,
     show_info,
     ask_confirmation
 )
 
+
+# ==========================================================
+# User Management Module
+# ==========================================================
 
 from client.modules.users.user_management import (
     get_users,
@@ -51,7 +75,26 @@ from client.modules.users.user_management import (
 )
 
 
+# ==========================================================
+# Session
+# ==========================================================
 
+from client.auth.session import (
+    get_session_user
+)
+
+
+# ==========================================================
+# Client Permissions
+# ==========================================================
+
+from client.auth.permissions import (
+    can_access_user_management,
+    can_create_user,
+    can_edit_user,
+    can_reset_password,
+    can_delete_user
+)
 
 
 # ==========================================================
@@ -59,11 +102,40 @@ from client.modules.users.user_management import (
 # ==========================================================
 
 def open_user_management_window(parent):
-
     """
     Open User Management window.
+
+    Only System Admin, Default Admin and Admin
+    may access User Management.
+
+    Client-side RBAC controls the GUI.
+
+    The server remains the final security authority.
     """
 
+    current_user = get_session_user()
+
+
+    # ======================================================
+    # Check Access
+    # ======================================================
+
+    if not can_access_user_management(
+        current_user
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to access User Management.",
+            parent
+        )
+
+        return None
+
+
+    # ======================================================
+    # Create Window
+    # ======================================================
 
     window = tk.Toplevel(parent)
 
@@ -75,13 +147,23 @@ def open_user_management_window(parent):
 
     center_window(
         window,
-        1100,
-        600
+        1450,
+        500
     )
 
 
-    disable_resize(
-        window
+    # ======================================================
+    # Window Resize
+    #
+    # Resize is disabled.
+    #
+    # The operating-system minimize button
+    # remains available.
+    # ======================================================
+
+    window.resizable(
+        False,
+        False
     )
 
 
@@ -96,13 +178,27 @@ def open_user_management_window(parent):
     )
 
 
+    # ======================================================
+    # Window Data
+    # ======================================================
+
     window.users_data = []
 
+    window.current_user = current_user
+
+
+    # ======================================================
+    # Create GUI
+    # ======================================================
 
     create_widgets(
         window
     )
 
+
+    # ======================================================
+    # Load Users
+    # ======================================================
 
     load_users(
         window
@@ -112,14 +208,18 @@ def open_user_management_window(parent):
     return window
 
 
-
-
-
 # ==========================================================
 # Create Widgets
 # ==========================================================
 
 def create_widgets(window):
+    """
+    Create User Management widgets.
+    """
+
+    # ======================================================
+    # Title
+    # ======================================================
 
     title = tk.Label(
         window,
@@ -137,86 +237,152 @@ def create_widgets(window):
     )
 
 
-
-    search_frame = tk.Frame(
-        window
-    )
-
-
-    search_frame.pack(
-        fill="x",
-        padx=10
-    )
-
-
-
-    tk.Label(
-
-        search_frame,
-
-        text="Search:"
-
-    ).pack(
-        side="left"
-    )
-
-
-
-    entry = tk.Entry(
-        search_frame
-    )
-
-
-    entry.pack(
-
-        side="left",
-
-        fill="x",
-
-        expand=True,
-
-        padx=5
-
-    )
-
-
-    window.search_entry = entry
-
-
-
-    tk.Button(
-
-        search_frame,
-
-        text="Search",
-
-        command=lambda:
-
-            search_users(
-
-                window,
-
-                entry.get()
-
-            )
-
-    ).pack(
-        side="left"
-    )
-
-
+    # ======================================================
+    # User Table
+    # ======================================================
 
     create_user_table(
         window
     )
 
 
+    # ======================================================
+    # Action Buttons
+    # ======================================================
+
     create_buttons(
         window
     )
 
 
+# ==========================================================
+# Format Date and Time
+# ==========================================================
 
+def format_datetime(value):
+    """
+    Convert a datetime value into:
+
+        YYYY-MM-DD HH:MM
+
+    Examples:
+
+        2026-08-12 10:35:42
+        ->
+        2026-08-12 10:35
+
+        2026-08-12T10:35:42
+        ->
+        2026-08-12 10:35
+
+    Seconds are intentionally removed.
+
+    If the value cannot be converted,
+    the original value is returned.
+    """
+
+    if value is None:
+
+        return ""
+
+
+    # ======================================================
+    # Already a datetime object
+    # ======================================================
+
+    if isinstance(
+        value,
+        datetime
+    ):
+
+        return value.strftime(
+            "%Y-%m-%d %H:%M"
+        )
+
+
+    # ======================================================
+    # Convert to string
+    # ======================================================
+
+    value = str(
+        value
+    ).strip()
+
+
+    if not value:
+
+        return ""
+
+
+    # ======================================================
+    # Try ISO datetime format
+    # ======================================================
+
+    try:
+
+        parsed_datetime = datetime.fromisoformat(
+            value
+        )
+
+
+        return parsed_datetime.strftime(
+            "%Y-%m-%d %H:%M"
+        )
+
+    except ValueError:
+
+        pass
+
+
+    # ======================================================
+    # Try Common Datetime Formats
+    # ======================================================
+
+    datetime_formats = [
+
+        "%Y-%m-%d %H:%M:%S",
+
+        "%Y-%m-%d %H:%M",
+
+        "%Y-%m-%dT%H:%M:%S",
+
+        "%Y-%m-%dT%H:%M",
+
+        "%d-%m-%Y %H:%M:%S",
+
+        "%d-%m-%Y %H:%M",
+
+        "%d/%m/%Y %H:%M:%S",
+
+        "%d/%m/%Y %H:%M"
+
+    ]
+
+
+    for date_format in datetime_formats:
+
+        try:
+
+            parsed_datetime = datetime.strptime(
+                value,
+                date_format
+            )
+
+
+            return parsed_datetime.strftime(
+                "%Y-%m-%d %H:%M"
+            )
+
+        except ValueError:
+
+            continue
+
+
+    # ======================================================
+    # Fallback
+    # ======================================================
+
+    return value
 
 
 # ==========================================================
@@ -224,6 +390,9 @@ def create_widgets(window):
 # ==========================================================
 
 def create_user_table(window):
+    """
+    Create users Treeview.
+    """
 
     frame = tk.Frame(
         window
@@ -231,18 +400,16 @@ def create_user_table(window):
 
 
     frame.pack(
-
         fill="both",
-
         expand=True,
-
         padx=10,
-
         pady=10
-
     )
 
 
+    # ======================================================
+    # Table Columns
+    # ======================================================
 
     columns = (
 
@@ -253,6 +420,10 @@ def create_user_table(window):
         "first_name",
 
         "last_name",
+
+        "phone",
+
+        "email",
 
         "password_status",
 
@@ -265,113 +436,181 @@ def create_user_table(window):
     )
 
 
-
     tree = ttk.Treeview(
-
         frame,
-
         columns=columns,
-
-        show="headings"
-
+        show="headings",
+        selectmode="browse"
     )
 
 
+    # ======================================================
+    # Column Headings
+    # ======================================================
 
     headings = {
 
-        "username":"Username",
+        "username":
+            "Username",
 
-        "role":"Role",
+        "role":
+            "Role",
 
-        "first_name":"First Name",
+        "first_name":
+            "First Name",
 
-        "last_name":"Last Name",
+        "last_name":
+            "Last Name",
 
-        "password_status":"Password Status",
+        "phone":
+            "Phone",
 
-        "account_status":"Account Status",
+        "email":
+            "Email",
 
-        "last_login":"Last Login",
+        "password_status":
+            "Password Status",
 
-        "created_date":"Created Date"
+        "account_status":
+            "Account Status",
+
+        "last_login":
+            "Last Login",
+
+        "created_date":
+            "Created Date"
 
     }
 
 
+    # ======================================================
+    # Column Widths
+    # ======================================================
+
+    column_widths = {
+
+        "username": 110,
+
+        "role": 110,
+
+        "first_name": 110,
+
+        "last_name": 110,
+
+        "phone": 110,
+
+        "email": 200,
+
+        "password_status": 120,
+
+        "account_status": 110,
+
+        "last_login": 140,
+
+        "created_date": 140
+
+    }
+
+
+    # ======================================================
+    # Configure Columns
+    # ======================================================
 
     for column in columns:
 
-
         tree.heading(
-
             column,
-
             text=headings[column]
-
         )
 
 
         tree.column(
-
             column,
-
-            width=120
-
+            width=column_widths.get(
+                column,
+                120
+            ),
+            anchor="center"
         )
 
 
+    # ======================================================
+    # Horizontal Scrollbar
+    # ======================================================
 
-    scrollbar = ttk.Scrollbar(
-
+    horizontal_scrollbar = ttk.Scrollbar(
         frame,
-
-        orient="vertical",
-
-        command=tree.yview
-
+        orient="horizontal",
+        command=tree.xview
     )
 
 
     tree.configure(
-
-        yscrollcommand=scrollbar.set
-
+        xscrollcommand=horizontal_scrollbar.set
     )
 
+
+    # ======================================================
+    # Vertical Scrollbar
+    # ======================================================
+
+    vertical_scrollbar = ttk.Scrollbar(
+        frame,
+        orient="vertical",
+        command=tree.yview
+    )
+
+
+    tree.configure(
+        yscrollcommand=vertical_scrollbar.set
+    )
+
+
+    # ======================================================
+    # Treeview
+    # ======================================================
 
     tree.pack(
-
         side="left",
-
         fill="both",
-
         expand=True
-
     )
 
 
-    scrollbar.pack(
-
+    vertical_scrollbar.pack(
         side="right",
-
         fill="y"
-
     )
 
+
+    horizontal_scrollbar.pack(
+        side="bottom",
+        fill="x"
+    )
 
 
     window.user_table = tree
 
 
+    # ======================================================
+    # Selection Event
+    # ======================================================
 
+    tree.bind(
+        "<<TreeviewSelect>>",
+        lambda event:
+            update_action_buttons(window)
+    )
 
 
 # ==========================================================
-# Buttons
+# Create Buttons
 # ==========================================================
 
 def create_buttons(window):
+    """
+    Create User Management action buttons.
+    """
 
     frame = tk.Frame(
         window
@@ -383,46 +622,136 @@ def create_buttons(window):
     )
 
 
+    # ======================================================
+    # Add User
+    # ======================================================
 
-    buttons = [
-
-        ("Add User", lambda:add_user(window)),
-
-        ("Edit User", lambda:edit_user(window)),
-
-        ("Reset Password", lambda:reset_password(window)),
-
-        ("Activate/Deactivate", lambda:toggle_user_status(window)),
-
-        ("Delete User", lambda:delete_user(window)),
-
-        ("Close", lambda:close_window(window))
-
-    ]
+    add_button = tk.Button(
+        frame,
+        text="Add User",
+        command=lambda:
+            add_user(window)
+    )
 
 
-
-    for text, command in buttons:
-
-
-        tk.Button(
-
-            frame,
-
-            text=text,
-
-            command=command
-
-        ).pack(
-
-            side="left",
-
-            padx=5
-
-        )
+    add_button.pack(
+        side="left",
+        padx=5
+    )
 
 
+    # ======================================================
+    # Edit User
+    # ======================================================
 
+    edit_button = tk.Button(
+        frame,
+        text="Edit User",
+        command=lambda:
+            edit_user(window)
+    )
+
+
+    edit_button.pack(
+        side="left",
+        padx=5
+    )
+
+
+    # ======================================================
+    # Reset Password
+    # ======================================================
+
+    reset_button = tk.Button(
+        frame,
+        text="Reset Password",
+        command=lambda:
+            reset_password(window)
+    )
+
+
+    reset_button.pack(
+        side="left",
+        padx=5
+    )
+
+
+    # ======================================================
+    # Toggle Account Status
+    # ======================================================
+
+    status_button = tk.Button(
+        frame,
+        text="Activate/Deactivate",
+        command=lambda:
+            toggle_user_status(window)
+    )
+
+
+    status_button.pack(
+        side="left",
+        padx=5
+    )
+
+
+    # ======================================================
+    # Delete User
+    # ======================================================
+
+    delete_button = tk.Button(
+        frame,
+        text="Delete User",
+        command=lambda:
+            delete_user(window)
+    )
+
+
+    delete_button.pack(
+        side="left",
+        padx=5
+    )
+
+
+    # ======================================================
+    # Close
+    # ======================================================
+
+    close_button = tk.Button(
+        frame,
+        text="Close",
+        command=lambda:
+            close_window(window)
+    )
+
+
+    close_button.pack(
+        side="left",
+        padx=5
+    )
+
+
+    # ======================================================
+    # Store Button References
+    # ======================================================
+
+    window.add_user_button = add_button
+
+    window.edit_user_button = edit_button
+
+    window.reset_password_button = reset_button
+
+    window.status_button = status_button
+
+    window.delete_user_button = delete_button
+
+
+    # ======================================================
+    # Initial Button State
+    # ======================================================
+
+    update_action_buttons(
+        window
+    )
 
 
 # ==========================================================
@@ -430,31 +759,100 @@ def create_buttons(window):
 # ==========================================================
 
 def load_users(window):
-
     """
-    Retrieve users from server.
+    Retrieve users from the server and display them
+    in the User Management table.
     """
-
 
     try:
 
+        # ==================================================
+        # Clear Existing Rows
+        # ==================================================
 
         window.user_table.delete(
-
             *window.user_table.get_children()
-
         )
 
 
+        # ==================================================
+        # Retrieve Users
+        # ==================================================
+
         users = get_users()
+
+
+        if users is None:
+
+            users = []
 
 
         window.users_data = users
 
 
+        # ==================================================
+        # Display Users
+        # ==================================================
 
         for user in users:
 
+            user_id = user.get(
+                "user_id"
+            )
+
+
+            if user_id is None:
+
+                continue
+
+
+            # ==============================================
+            # Date / Time
+            # ==============================================
+
+            last_login = format_datetime(
+                user.get(
+                    "last_login",
+                    ""
+                )
+            )
+
+
+            created_time = format_datetime(
+                user.get(
+                    "created_date",
+                    ""
+                )
+            )
+
+
+            # ==============================================
+            # Account Status
+            #
+            # Support both account_status and is_active.
+            # ==============================================
+
+            account_status = user.get(
+                "account_status"
+            )
+
+
+            if not account_status:
+
+                if user.get(
+                    "is_active"
+                ) is False:
+
+                    account_status = "Inactive"
+
+                else:
+
+                    account_status = "Active"
+
+
+            # ==============================================
+            # Insert Row
+            # ==============================================
 
             window.user_table.insert(
 
@@ -463,138 +861,88 @@ def load_users(window):
                 "end",
 
                 iid=str(
-
-                    user["user_id"]
-
+                    user_id
                 ),
 
                 values=(
 
-                    user.get("username"),
+                    user.get(
+                        "username",
+                        ""
+                    ),
 
-                    user.get("role"),
+                    user.get(
+                        "role",
+                        ""
+                    ),
 
-                    user.get("first_name"),
+                    user.get(
+                        "first_name",
+                        ""
+                    ),
 
-                    user.get("last_name"),
+                    user.get(
+                        "last_name",
+                        ""
+                    ),
 
-                    user.get("password_status"),
+                    user.get(
+                        "phone",
+                        ""
+                    ),
 
-                    user.get("account_status"),
+                    user.get(
+                        "email",
+                        ""
+                    ),
 
-                    user.get("last_login"),
+                    user.get(
+                        "password_status",
+                        ""
+                    ),
 
-                    user.get("created_date")
+                    account_status,
+
+                    last_login,
+
+                    created_time
 
                 )
 
             )
 
+
+        # ==================================================
+        # Update Button Permissions
+        # ==================================================
+
+        update_action_buttons(
+            window
+        )
 
 
     except Exception as error:
 
-
         print(
-
             "Load users error:",
-
             error
-
         )
 
 
         show_error(
-
             "Error",
-
             "Unable to load users.",
-
             window
-
         )
 
 
+        # ==================================================
+        # Disable Actions After Load Failure
+        # ==================================================
 
-
-
-# ==========================================================
-# Search Users
-# ==========================================================
-
-def search_users(
-        window,
-        keyword
-):
-
-    keyword = keyword.lower()
-
-
-    window.user_table.delete(
-
-        *window.user_table.get_children()
-
-    )
-
-
-    for user in window.users_data:
-
-
-        text = (
-
-            user.get("username","")
-
-            +
-
-            user.get("first_name","")
-
-            +
-
-            user.get("last_name","")
-
-        ).lower()
-
-
-
-        if keyword in text:
-
-
-            window.user_table.insert(
-
-                "",
-
-                "end",
-
-                iid=str(
-
-                    user["user_id"]
-
-                ),
-
-                values=(
-
-                    user.get("username"),
-
-                    user.get("role"),
-
-                    user.get("first_name"),
-
-                    user.get("last_name"),
-
-                    user.get("password_status"),
-
-                    user.get("account_status"),
-
-                    user.get("last_login"),
-
-                    user.get("created_date")
-
-                )
-
-            )
-
-
-
+        disable_all_action_buttons(
+            window
+        )
 
 
 # ==========================================================
@@ -602,50 +950,411 @@ def search_users(
 # ==========================================================
 
 def get_selected_user(window):
+    """
+    Return the currently selected user.
+
+    No selection produces a warning.
+    """
 
     selected = window.user_table.selection()
 
 
     if not selected:
 
-
         show_warning(
-
             "No Selection",
-
             "Please select a user first.",
-
             window
-
         )
-
 
         return None
 
 
+    try:
 
-    user_id = int(
+        user_id = int(
+            selected[0]
+        )
 
-        selected[0]
+    except (
+        ValueError,
+        TypeError
+    ):
 
-    )
+        show_error(
+            "Selection Error",
+            "The selected user is invalid.",
+            window
+        )
+
+        return None
 
 
+    # ======================================================
+    # Find User
+    # ======================================================
 
     for user in window.users_data:
 
+        try:
 
-        if user["user_id"] == user_id:
+            if int(
+                user.get(
+                    "user_id"
+                )
+            ) == user_id:
+
+                return user
+
+        except (
+            ValueError,
+            TypeError
+        ):
+
+            continue
 
 
-            return user
-
+    show_error(
+        "User Error",
+        "The selected user could not be found.",
+        window
+    )
 
 
     return None
 
 
+# ==========================================================
+# Update Action Buttons
+# ==========================================================
 
+def update_action_buttons(window):
+    """
+    Update User Management action buttons according
+    to the authenticated user's RBAC permissions.
+
+    The following permissions are evaluated independently:
+
+        Add User
+        Edit User
+        Reset Password
+        Activate/Deactivate
+        Delete User
+
+    The server performs the final authorization.
+    """
+
+    current_user = get_session_user()
+
+
+    # ======================================================
+    # No User Management Access
+    # ======================================================
+
+    if not can_access_user_management(
+        current_user
+    ):
+
+        disable_all_action_buttons(
+            window
+        )
+
+        return
+
+
+    # ======================================================
+    # Add User
+    #
+    # The button is enabled only when the current
+    # administrator can create at least one supported role.
+    # ======================================================
+
+    add_allowed = (
+
+        can_create_user(
+            current_user,
+            "Default Admin"
+        )
+
+        or
+
+        can_create_user(
+            current_user,
+            "Admin"
+        )
+
+        or
+
+        can_create_user(
+            current_user,
+            "Cashier"
+        )
+
+    )
+
+
+    set_button_state(
+        window.add_user_button,
+        add_allowed
+    )
+
+
+    # ======================================================
+    # No Selected User
+    # ======================================================
+
+    selected = window.user_table.selection()
+
+
+    if not selected:
+
+        disable_selected_user_actions(
+            window
+        )
+
+        return
+
+
+    # ======================================================
+    # Get Selected User ID
+    # ======================================================
+
+    try:
+
+        user_id = int(
+            selected[0]
+        )
+
+    except (
+        ValueError,
+        TypeError
+    ):
+
+        disable_selected_user_actions(
+            window
+        )
+
+        return
+
+
+    # ======================================================
+    # Find Target User
+    # ======================================================
+
+    target_user = None
+
+
+    for user in window.users_data:
+
+        try:
+
+            if int(
+                user.get(
+                    "user_id"
+                )
+            ) == user_id:
+
+                target_user = user
+
+                break
+
+        except (
+            ValueError,
+            TypeError
+        ):
+
+            continue
+
+
+    # ======================================================
+    # Target User Not Found
+    # ======================================================
+
+    if not target_user:
+
+        disable_selected_user_actions(
+            window
+        )
+
+        return
+
+
+    # ======================================================
+    # Edit User
+    # ======================================================
+
+    edit_allowed = can_edit_user(
+
+        current_user,
+
+        target_user
+
+    )
+
+
+    set_button_state(
+        window.edit_user_button,
+        edit_allowed
+    )
+
+
+    # ======================================================
+    # Reset Password
+    # ======================================================
+
+    reset_allowed = can_reset_password(
+
+        current_user,
+
+        target_user
+
+    )
+
+
+    set_button_state(
+        window.reset_password_button,
+        reset_allowed
+    )
+
+
+    # ======================================================
+    # Activate / Deactivate
+    #
+    # Account status changes are treated as user-edit
+    # operations and therefore follow can_edit_user().
+    # ======================================================
+
+    status_allowed = can_edit_user(
+
+        current_user,
+
+        target_user
+
+    )
+
+
+    set_button_state(
+        window.status_button,
+        status_allowed
+    )
+
+
+    # ======================================================
+    # Delete User
+    # ======================================================
+
+    delete_allowed = can_delete_user(
+
+        current_user,
+
+        target_user
+
+    )
+
+
+    set_button_state(
+        window.delete_user_button,
+        delete_allowed
+    )
+
+
+# ==========================================================
+# Disable All Action Buttons
+# ==========================================================
+
+def disable_all_action_buttons(window):
+    """
+    Disable every User Management action button.
+    """
+
+    set_button_state(
+        window.add_user_button,
+        False
+    )
+
+
+    set_button_state(
+        window.edit_user_button,
+        False
+    )
+
+
+    set_button_state(
+        window.reset_password_button,
+        False
+    )
+
+
+    set_button_state(
+        window.status_button,
+        False
+    )
+
+
+    set_button_state(
+        window.delete_user_button,
+        False
+    )
+
+
+# ==========================================================
+# Disable Selected User Actions
+# ==========================================================
+
+def disable_selected_user_actions(window):
+    """
+    Disable actions that require a selected user.
+
+    Add User remains controlled separately.
+    """
+
+    set_button_state(
+        window.edit_user_button,
+        False
+    )
+
+
+    set_button_state(
+        window.reset_password_button,
+        False
+    )
+
+
+    set_button_state(
+        window.status_button,
+        False
+    )
+
+
+    set_button_state(
+        window.delete_user_button,
+        False
+    )
+
+
+# ==========================================================
+# Set Button State
+# ==========================================================
+
+def set_button_state(
+    button,
+    enabled
+):
+    """
+    Enable or disable a button.
+    """
+
+    if enabled:
+
+        button.config(
+            state="normal"
+        )
+
+    else:
+
+        button.config(
+            state="disabled"
+        )
 
 
 # ==========================================================
@@ -653,36 +1362,99 @@ def get_selected_user(window):
 # ==========================================================
 
 def add_user(window):
+    """
+    Open Add User window.
+
+    The action is allowed only if the current user
+    can create at least one supported user role.
+    """
+
+    current_user = get_session_user()
+
+
+    # ======================================================
+    # Check User Management Access
+    # ======================================================
+
+    if not can_access_user_management(
+        current_user
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to add users.",
+            window
+        )
+
+        return
+
+
+    # ======================================================
+    # Check Actual Creation Permission
+    #
+    # This prevents bypassing a disabled Add User button
+    # through another GUI action.
+    # ======================================================
+
+    can_add_user = (
+
+        can_create_user(
+            current_user,
+            "Default Admin"
+        )
+
+        or
+
+        can_create_user(
+            current_user,
+            "Admin"
+        )
+
+        or
+
+        can_create_user(
+            current_user,
+            "Cashier"
+        )
+
+    )
+
+
+    if not can_add_user:
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to create users.",
+            window
+        )
+
+        return
+
+
+    # ======================================================
+    # Open Add User Window
+    # ======================================================
 
     from client.gui.users.user_add_window import (
-
         open_user_add_window
-
     )
 
 
     child = open_user_add_window(
-
         window
-
     )
 
 
-    window.wait_window(
+    if child:
 
-        child
-
-    )
-
-
-    load_users(
-
-        window
-
-    )
+        window.wait_window(
+            child
+        )
 
 
-
+        load_users(
+            window
+        )
 
 
 # ==========================================================
@@ -690,46 +1462,69 @@ def add_user(window):
 # ==========================================================
 
 def edit_user(window):
+    """
+    Open Edit User window.
+    """
 
     user = get_selected_user(
         window
     )
 
 
-    if user:
+    if not user:
+
+        return
 
 
-        from client.gui.users.user_edit_window import (
+    current_user = get_session_user()
 
-            open_user_edit_window
 
+    # ======================================================
+    # Permission Check
+    # ======================================================
+
+    if not can_edit_user(
+        current_user,
+        user
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to edit this user.",
+            window
         )
 
+        return
 
-        child = open_user_edit_window(
 
-            window,
+    # ======================================================
+    # Open Edit Window
+    # ======================================================
 
-            user
+    from client.gui.users.user_edit_window import (
+        open_user_edit_window
+    )
 
-        )
 
+    child = open_user_edit_window(
+
+        window,
+
+        user
+
+    )
+
+
+    if child:
 
         window.wait_window(
-
             child
-
         )
 
 
         load_users(
-
             window
-
         )
-
-
-
 
 
 # ==========================================================
@@ -737,46 +1532,69 @@ def edit_user(window):
 # ==========================================================
 
 def reset_password(window):
+    """
+    Open Reset Password window.
+    """
 
     user = get_selected_user(
         window
     )
 
 
-    if user:
+    if not user:
+
+        return
 
 
-        from client.gui.users.reset_password_window import (
+    current_user = get_session_user()
 
-            open_reset_password_window
 
+    # ======================================================
+    # Permission Check
+    # ======================================================
+
+    if not can_reset_password(
+        current_user,
+        user
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to reset this user's password.",
+            window
         )
 
+        return
 
-        child = open_reset_password_window(
 
-            window,
+    # ======================================================
+    # Open Reset Password Window
+    # ======================================================
 
-            user
+    from client.gui.users.reset_password_window import (
+        open_reset_password_window
+    )
 
-        )
 
+    child = open_reset_password_window(
+
+        window,
+
+        user
+
+    )
+
+
+    if child:
 
         window.wait_window(
-
             child
-
         )
 
 
         load_users(
-
             window
-
         )
-
-
-
 
 
 # ==========================================================
@@ -784,64 +1602,207 @@ def reset_password(window):
 # ==========================================================
 
 def toggle_user_status(window):
+    """
+    Activate or deactivate a user.
+
+    A confirmation notice is displayed before
+    the status is changed.
+    """
 
     user = get_selected_user(
         window
     )
 
 
-    if user:
+    if not user:
+
+        return
 
 
-        response = toggle_user_status_request(
+    current_user = get_session_user()
 
-            user["user_id"]
+
+    # ======================================================
+    # Permission Check
+    # ======================================================
+
+    if not can_edit_user(
+        current_user,
+        user
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to change this user's status.",
+            window
+        )
+
+        return
+
+
+    # ======================================================
+    # Determine Current Status
+    # ======================================================
+
+    current_status = user.get(
+        "account_status"
+    )
+
+
+    # ======================================================
+    # Backward-Compatible Status Handling
+    # ======================================================
+
+    if not current_status:
+
+        if user.get(
+            "is_active"
+        ) is False:
+
+            current_status = "Inactive"
+
+        else:
+
+            current_status = "Active"
+
+
+    current_status = str(
+        current_status
+    ).strip()
+
+
+    # ======================================================
+    # Determine New Status
+    # ======================================================
+
+    if current_status.lower() == "active":
+
+        new_status = "Inactive"
+
+    else:
+
+        new_status = "Active"
+
+
+    # ======================================================
+    # Confirmation Notice
+    # ======================================================
+
+    if current_status.lower() == "active":
+
+        notice = (
+
+            f"User: {user.get('username', '')}\n\n"
+
+            "This account is currently ACTIVE.\n\n"
+
+            "Changing the account status to INACTIVE "
+            "will prevent the user from logging in.\n\n"
+
+            "Do you want to deactivate this user?"
+
+        )
+
+    else:
+
+        notice = (
+
+            f"User: {user.get('username', '')}\n\n"
+
+            "This account is currently INACTIVE.\n\n"
+
+            "Changing the account status to ACTIVE "
+            "will allow the user to log in again.\n\n"
+
+            "Do you want to activate this user?"
 
         )
 
 
-        if response.get("success"):
+    confirmed = ask_confirmation(
+
+        "Change Account Status",
+
+        notice,
+
+        window
+
+    )
 
 
-            show_info(
+    if not confirmed:
 
-                "Success",
-
-                "User status updated.",
-
-                window
-
-            )
+        return
 
 
-            load_users(
+    # ======================================================
+    # Send Request
+    # ======================================================
 
-                window
+    response = toggle_user_status_request(
 
-            )
+        user["user_id"]
 
-
-        else:
-
-
-            show_error(
-
-                "Error",
-
-                response.get(
-
-                    "message",
-
-                    "Failed."
-
-                ),
-
-                window
-
-            )
+    )
 
 
+    # ======================================================
+    # Process Response
+    # ======================================================
 
+    if response and response.get(
+        "success"
+    ):
+
+        show_info(
+
+            "Status Updated",
+
+            (
+                f"User '{user.get('username', '')}' "
+                f"is now {new_status}."
+            ),
+
+            window
+
+        )
+
+
+        load_users(
+            window
+        )
+
+
+        return
+
+
+    # ======================================================
+    # Server / Request Failure
+    # ======================================================
+
+    if response:
+
+        message = response.get(
+            "message",
+            "Unable to change user account status."
+        )
+
+    else:
+
+        message = (
+            "Unable to change user account status."
+        )
+
+
+    show_error(
+
+        "Status Update Failed",
+
+        message,
+
+        window
+
+    )
 
 
 # ==========================================================
@@ -849,70 +1810,128 @@ def toggle_user_status(window):
 # ==========================================================
 
 def delete_user(window):
+    """
+    Delete a user.
+
+    The user must pass client-side RBAC checks
+    before the delete request is sent.
+    """
 
     user = get_selected_user(
         window
     )
 
 
-    if user:
+    if not user:
+
+        return
 
 
-        if ask_confirmation(
+    current_user = get_session_user()
 
-            "Delete User",
 
-            "Are you sure you want to delete this user?",
+    # ======================================================
+    # Permission Check
+    # ======================================================
 
+    if not can_delete_user(
+        current_user,
+        user
+    ):
+
+        show_error(
+            "Permission Denied",
+            "You do not have permission to delete this user.",
             window
+        )
 
-        ):
-
-
-            response = delete_user_request(
-
-                user["user_id"]
-
-            )
+        return
 
 
+    # ======================================================
+    # Confirmation
+    # ======================================================
 
-            if response.get("success"):
+    confirmed = ask_confirmation(
 
+        "Delete User",
 
-                show_info(
+        (
+            f"Are you sure you want to delete user "
+            f"'{user.get('username', '')}'?\n\n"
 
-                    "Success",
+            "This action cannot be undone."
+        ),
 
-                    "User deleted.",
+        window
 
-                    window
-
-                )
-
-
-                load_users(
-
-                    window
-
-                )
+    )
 
 
-            else:
+    if not confirmed:
+
+        return
 
 
-                show_error(
+    # ======================================================
+    # Delete Request
+    # ======================================================
 
-                    "Error",
+    response = delete_user_request(
 
-                    response.get(
+        user["user_id"]
 
-                        "message",
+    )
 
-                        "Delete failed."
 
-                    ),
+    # ======================================================
+    # Process Response
+    # ======================================================
 
-                    window
+    if response and response.get(
+        "success"
+    ):
 
-                )
+        show_info(
+            "Success",
+            "User deleted.",
+            window
+        )
+
+
+        load_users(
+            window
+        )
+
+
+        return
+
+
+    # ======================================================
+    # Display Error
+    # ======================================================
+
+    if response:
+
+        message = response.get(
+            "message",
+            "Delete failed."
+        )
+
+    else:
+
+        message = (
+            "Delete failed."
+        )
+
+
+    show_error(
+
+        "Delete Failed",
+
+        message,
+
+        window
+
+    )
+    
